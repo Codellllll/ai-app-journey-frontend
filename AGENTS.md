@@ -1,0 +1,89 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+# 大前端项目 Agent 指令（ai-app-journey-frontend）
+
+## 项目概览
+
+- 形态：Web（PC / H5 响应式），无小程序与原生端
+- 技术栈：Next.js 16（App Router）+ React 19 + TypeScript strict + Tailwind CSS v4
+- 包管理：pnpm；Node ≥ 22.12（当前运行时 22）
+- 设计系统：设计 token 在 `src/app/globals.css`（`:root` 定义、`@theme inline` 映射为工具类），方向为「纸墨青」暖纸底 + 墨色 + 单一青绿强调色，深色跟随 `prefers-color-scheme`
+- 后端：`ai-app-journey-backend`（FastAPI），地址放 `.env.local` 的 `NEXT_PUBLIC_API_BASE_URL`
+
+## 必读命令
+
+- dev: `pnpm dev`　lint: `pnpm lint`　typecheck: `pnpm typecheck`
+- test: `pnpm test`　format: `pnpm format`　build: `pnpm build`
+- check: `pnpm check`（format:check + lint + typecheck + test 一条过）
+- 提交前必须：`pnpm check` 通过；改了 UI 还要浏览器桌面 + 移动视口各看一次
+
+## 目录约定
+
+```
+src/app/          路由、layout、页面、globals.css；页面只做拼装
+src/components/   layout/ 骨架 · journey/ 业务组件 · ui/ 通用组件
+src/lib/          常量、类型、纯函数（内容数据集中在 lib/journey.ts）
+src/api/          接口封装（待建；组件不直接 fetch，一律走 api 层）
+src/hooks/        自定义 hook（待建）
+src/types/        跨模块共享类型（待建）
+```
+
+- 不允许跨层引用：组件不直接写请求，api 层不引组件，lib 不引组件
+- 客户端组件才加 `"use client"`，并尽量下移到叶子节点
+
+## 代码风格
+
+- 格式化交 Prettier，语义交 ESLint；规则不重复写在文档里
+- TypeScript：禁止 `any`（用 `unknown` 收窄）、禁止 `as` 绕过、禁止 `@ts-ignore`；纯类型用 `import type`
+- 默认 `const`、一律 `===`；早返回，嵌套 ≤ 3 层；单函数 ≤ 50 行；单文件 ≤ 300 行；组件 ≤ 200 行
+- 命名：组件 PascalCase 多词且文件名与导出同名；变量/函数 camelCase；常量 UPPER_SNAKE；类型 PascalCase 无 `I` 前缀；布尔 `is/has/can/should`；hook `useXxx`；事件处理 `handleXxx`
+- 导入顺序：node → 第三方 → `@/` → 相对 → 样式，组间空行
+- 文案集中在 `src/lib/journey.ts` 等内容模块，组件里不散落长文案
+- 不留 `console.log`、注释掉的死代码、未用 import；`eslint-disable` 必须带 `-- 原因`
+
+## 设计与样式规则
+
+- 颜色 / 圆角 / 动效只用 token：`bg-paper`、`text-ink`、`text-ink-muted`、`border-line`、`bg-accent`、`text-accent-ink`、`bg-accent-soft`、`rounded-control`、`rounded-panel`、`ease-standard`
+- 不写死 hex / rgb / px 魔法数；不用 `!important`（全局 reduced-motion 降级除外，已注明）
+- 图标用图标库（项目引入后统一走它），不用 emoji 当图标
+- 断点 640 / 768 / 1024 / 1280，移动优先；动效 ≤ 200ms，`prefers-reduced-motion` 已全局降级
+- 交互状态齐全：hover / focus-visible / disabled / loading / empty / error / skeleton
+- 禁止默认 AI 味：不要紫色渐变、三栏卡片堆砌、Inter 默认字体
+
+## 性能与可访问性
+
+- 语义化标签、`button` 不拿 `div` 模拟、表单有 label、图片带 alt 与宽高
+- 颜色对比度 ≥ 4.5:1（新增 token 必须验算）
+- 列表 `key` 用稳定业务 id；客户端组件保持小颗粒；数据请求后续用 Server Component / Suspense
+- 目标 WCAG 2.2 AA
+
+## 工作流程
+
+1. 需求不明确先给 2–3 个方案或理解让用户选，不要猜
+2. 改动前先读相关文件与 token；改完跑 `pnpm check`
+3. UI 改动浏览器自检（桌面 + 移动），对照设计稿检查间距 / 对齐 / 换行 / 溢出
+4. 小步可回退，不整文件重写；完成后报告改了什么、验证结果、遗留项
+5. 接口相关先读后端 `docs/02-api-contract.md`，没有就先按契约草稿 mock
+
+## 禁止
+
+- 禁止改依赖版本除非必要且说明原因
+- 禁止修改 `globals.css` 里的 token 值（需先确认）
+- 禁止在组件里直接 `fetch` 或写死后端地址
+- 禁止提交 `.env*`（`.env.example` 除外）
