@@ -1,11 +1,21 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { AuthProvider } from "@/components/providers/AuthProvider";
 
 import HomePage from "./page";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
 describe("HomePage", () => {
   it("should render the hero heading plus checklist and capability sections", () => {
-    render(<HomePage />);
+    render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>,
+    );
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("账号问题答得准");
     expect(screen.getByRole("heading", { name: "接入清单" })).toBeInTheDocument();

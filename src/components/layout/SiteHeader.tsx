@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AuthActions } from "@/components/auth/AuthActions";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { REPO_LINKS } from "@/lib/workbench";
@@ -18,18 +19,19 @@ export function SiteHeader() {
           游戏账号客服 RAG
         </span>
       </Link>
-      <nav aria-label="仓库链接" className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" asChild>
+      <nav aria-label="账号与仓库" className="flex items-center gap-1">
+        <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
           <a href={REPO_LINKS.frontend} target="_blank" rel="noreferrer">
             前端仓库
           </a>
         </Button>
-        <Button variant="ghost" size="sm" asChild>
+        <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
           <a href={REPO_LINKS.backend} target="_blank" rel="noreferrer">
             后端仓库
           </a>
         </Button>
         <ThemeToggle />
+        <AuthActions />
       </nav>
     </header>
   );

@@ -27,6 +27,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - 包管理：pnpm；Node ≥ 22.12（当前运行时 22）
 - 设计系统：设计 token 在 `src/app/globals.css`（`:root` 语义色 + `.dark` 暗色 + `@theme inline` 映射），命名与 shadcn 一致；方向为「纸墨青」暖纸底 + 墨色 + 单一青绿主色
 - 后端：`ai-app-journey-backend`（FastAPI），地址放 `.env.local` 的 `NEXT_PUBLIC_API_BASE_URL`
+- 路由：`/` 工作台首页；`/chat` 客服问答（需登录，未登录自动回首页）
+- 登录与问答**当前均为前端模拟**：`lib/auth.ts`（任意用户名 + 6 位密码）+ `api/mock-chat.ts`（内存会话、定时器模拟流式、前端估算 token），接后端时替换实现，页面与 hook 不动
 
 ## 必读命令
 
@@ -38,12 +40,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## 目录约定
 
 ```
-src/app/          路由、layout、页面、globals.css；页面只做拼装
-src/components/   layout/ 骨架 · workbench/ 业务组件 · ui/ shadcn 生成的基础组件
-src/lib/          常量、类型、纯函数（内容数据集中在 lib/workbench.ts）
-src/api/          接口封装（待建；组件不直接 fetch，一律走 api 层）
-src/hooks/        自定义 hook（待建）
-src/types/        跨模块共享类型（待建）
+src/app/           路由、layout、页面、globals.css；页面只做拼装（`/` 首页、`/chat` 问答页）
+src/components/    layout/ 骨架 · workbench/ 首页业务组件 · auth/ 登录与账号区 · chat/ 问答页组件 · ui/ shadcn 组件
+  chat/            ChatWorkspace（登录守卫）→ ChatPanel → MessageList / MessageItem / Composer / SessionList
+  providers/       AuthProvider：用 useSyncExternalStore 读 localStorage，不要在 useEffect 里 setState 写登录态（会被 react-hooks/set-state-in-effect 拦）
+src/api/           接口层：chat-types.ts（会话/消息/用量类型 + countTokens）、mock-chat.ts（模拟数据与模拟流）；组件不直接 fetch
+src/hooks/         use-chat.ts：会话加载、发送、流式增量、中断、token 刷新
+src/lib/           常量、类型、纯函数（workbench.ts 首页内容、auth.ts/auth-store.ts 登录态、theme.ts 主题）
 ```
 
 - 不允许跨层引用：组件不直接写请求，api 层不引组件，lib 不引组件

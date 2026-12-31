@@ -4,10 +4,11 @@
 
 ## 项目路线
 
-- 聊天界面：流式渲染（SSE）、会话列表与历史消息
-- 文档管理：上传文档、查看入库状态
-- 引用展示：点击来源高亮原文片段
-- 与 `ai-app-journey-backend` 通过 API 对接
+- 登录：右上角登录弹窗（**当前为模拟登录**，任意用户名 + 6 位以上密码，不请求后端），登录后跳转 `/chat`
+- 客服问答：带登录校验的会话列表、历史消息、流式回答渲染（可中断）、消息与会话的 token 统计（**当前为 `src/api/mock-chat.ts` 模拟数据与模拟流**）
+- 文档管理：上传文档、查看入库状态（待接后端）
+- 引用展示：点击来源高亮原文片段（待接后端）
+- 与 `ai-app-journey-backend` 通过 API 对接：接口类型在 `src/api/chat-types.ts`，接后端时替换 `mock-chat.ts` 实现即可
 
 ## 技术栈
 
@@ -43,12 +44,16 @@ pnpm dev                     # http://localhost:3000
 
 ```
 src/
-  app/                 路由与页面（layout.tsx / page.tsx / globals.css）
+  app/                 路由与页面（layout.tsx、page.tsx 首页、chat/page.tsx 问答页、globals.css）
   components/
+    auth/              登录弹窗、页头账号区
+    chat/              问答页组件（ChatWorkspace 登录守卫 / ChatPanel / MessageList / MessageItem / Composer / SessionList）
     layout/            页头页脚等骨架
     workbench/         本项目的业务组件（接入清单、能力路线）
-    ui/                shadcn/ui 生成的基础组件（button / badge / card / input / label / separator / skeleton）
-  lib/                 常量、类型与纯函数（workbench.ts 为工作台内容数据）
+    ui/                shadcn/ui 组件（button / badge / card / dialog / input / label / scroll-area / separator / skeleton / textarea / dropdown-menu）
+  api/                 接口层：chat-types.ts（会话/消息/用量类型与 countTokens）、mock-chat.ts（模拟数据 + 模拟流式）
+  hooks/               自定义 hook：use-chat.ts（会话、历史消息、流式生成、中断）
+  lib/                 常量、类型与纯函数（workbench.ts 内容数据、auth.ts/auth-store.ts 登录态、theme.ts 主题）
   test/                Vitest 启动文件
 ```
 
