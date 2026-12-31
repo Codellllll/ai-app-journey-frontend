@@ -23,7 +23,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - 形态：Web（PC / H5 响应式），无小程序与原生端
 - 技术栈：Next.js 16（App Router）+ React 19 + TypeScript strict + Tailwind CSS v4
 - UI：shadcn/ui（`components.json`，radix + lucide），图标 `lucide-react`，变体 `class-variance-authority`，类名合并 `cn`，动画 `tw-animate-css`，排版 `@tailwindcss/typography`（`prose`）
-- 主题：`next-themes`（`attribute="class"`，默认跟随系统，`<html class="dark">` 切换），切换按钮在 `components/layout/ThemeToggle.tsx`
+- 主题：`src/lib/theme.ts` 提供 `themeInitScript`（layout `<head>` 内联脚本首屏设 `<html class="dark">`，默认跟随系统）+ `getCurrentTheme` / `applyTheme`；切换按钮 `components/layout/ThemeToggle.tsx`，`localStorage.theme` 存手动选择。不要换回 `next-themes`（其客户端 `<script>` 在 React 19 下会报 "Encountered a script tag while rendering React component"）
 - 包管理：pnpm；Node ≥ 22.12（当前运行时 22）
 - 设计系统：设计 token 在 `src/app/globals.css`（`:root` 语义色 + `.dark` 暗色 + `@theme inline` 映射），命名与 shadcn 一致；方向为「纸墨青」暖纸底 + 墨色 + 单一青绿主色
 - 后端：`ai-app-journey-backend`（FastAPI），地址放 `.env.local` 的 `NEXT_PUBLIC_API_BASE_URL`

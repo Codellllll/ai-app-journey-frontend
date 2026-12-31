@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ThemeProvider } from "@/components/layout/ThemeProvider";
+import { themeInitScript } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -12,9 +12,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="zh-CN" className="h-full antialiased" suppressHydrationWarning>
-      <body className="flex min-h-full flex-col">
-        <ThemeProvider>{children}</ThemeProvider>
-      </body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

@@ -14,7 +14,7 @@
 - Next.js 16（App Router）+ React 19 + TypeScript（strict）
 - Tailwind CSS v4（设计 token 在 `src/app/globals.css`，语义色与 shadcn 一致）
 - shadcn/ui（`components.json`，radix 原语 + `class-variance-authority` + `cn`）：`src/components/ui/` 已有 button / badge / card / input / label / separator / skeleton
-- 图标 `lucide-react`；主题 `next-themes`（跟随系统，可切换）；动画 `tw-animate-css`；排版 `@tailwindcss/typography`
+- 图标 `lucide-react`；主题自研轻量实现（`src/lib/theme.ts` + layout 内联脚本：`<html class="dark">`，默认跟随系统，可手动切换）；动画 `tw-animate-css`；排版 `@tailwindcss/typography`
 - ESLint 10（flat config）+ Prettier + `prettier-plugin-tailwindcss`
 - Vitest + Testing Library（jsdom）
 - 包管理 pnpm；Node ≥ 22.12
