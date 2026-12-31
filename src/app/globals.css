@@ -1,26 +1,63 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:is(.dark *));
 
 /* ═══ 设计 token：纸墨青 ═══
-   方向：暖纸底 + 墨色正文 + 单一青绿强调色；衬线标题、等宽数字。
-   所有颜色/圆角/动效都从这里取，组件里不写死 hex 与 px。
-   深色跟随系统（prefers-color-scheme）。 */
+   方向：暖纸底 + 墨色正文 + 单一青绿主色；衬线标题、等宽数字。
+   变量命名与 shadcn/ui 约定一致（background / foreground / card / primary / muted ...），
+   shadcn 组件和自写组件共用同一套语义类：bg-background text-foreground bg-card
+   border-border text-muted-foreground bg-primary text-primary-foreground ...
+   组件里不写死 hex 与 px；色值只在 :root 与 .dark 出现。
+   深色由 next-themes 切 <html class="dark">。 */
 :root {
   color-scheme: light;
 
-  /* 色彩语义层 */
-  --paper: #f5f1e8;
-  --surface: #fffcf6;
-  --ink: #1a1815;
-  --ink-muted: #62594c;
-  --line: #ded5c4;
-  --accent: #0d6a56;
-  --accent-ink: #084c3d;
-  --accent-soft: #d8ebe4;
+  /* 语义色 */
+  --background: #f5f1e8;
+  --foreground: #1a1815;
+  --card: #fffcf6;
+  --card-foreground: #1a1815;
+  --popover: #fffcf6;
+  --popover-foreground: #1a1815;
+  --primary: #0d6a56;
+  --primary-foreground: #f9f6ee;
+  --secondary: #d8ebe4;
+  --secondary-foreground: #084c3d;
+  --muted: #ece5d8;
+  --muted-foreground: #62594c;
+  --accent: #e9e2d5;
+  --accent-foreground: #1a1815;
+  --destructive: #b3261e;
+  --destructive-foreground: #fdf7f6;
   --warn: #8a5200;
 
-  /* 圆角 */
-  --control-radius: 6px;
-  --panel-radius: 14px;
+  --border: #ded5c4;
+  --input: #d5cbb7;
+  --ring: #0d6a56;
+
+  /* 图表色：后续评测报告用 */
+  --chart-1: #0d6a56;
+  --chart-2: #8a5200;
+  --chart-3: #3f6b8f;
+  --chart-4: #7a5a9a;
+  --chart-5: #a15c4a;
+
+  /* 侧栏：后续会话列表用 */
+  --sidebar: #fffcf6;
+  --sidebar-foreground: #1a1815;
+  --sidebar-primary: #0d6a56;
+  --sidebar-primary-foreground: #f9f6ee;
+  --sidebar-accent: #e9e2d5;
+  --sidebar-accent-foreground: #1a1815;
+  --sidebar-border: #ded5c4;
+  --sidebar-ring: #0d6a56;
+
+  /* 圆角基准：其余档位在 @theme inline 里按比例派生 */
+  --radius: 0.375rem;
 
   /* 动效（≤ 200ms） */
   --motion-duration-fast: 150ms;
@@ -35,39 +72,94 @@
   --font-app-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+.dark {
+  color-scheme: dark;
 
-    --paper: #12110f;
-    --surface: #1b1917;
-    --ink: #f1ece1;
-    --ink-muted: #a89f8f;
-    --line: #302c26;
-    --accent: #6fd6ba;
-    --accent-ink: #a9efd9;
-    --accent-soft: #16302a;
-    --warn: #e0a94a;
-  }
+  --background: #12110f;
+  --foreground: #f1ece1;
+  --card: #1b1917;
+  --card-foreground: #f1ece1;
+  --popover: #1b1917;
+  --popover-foreground: #f1ece1;
+  --primary: #6fd6ba;
+  --primary-foreground: #0b2b23;
+  --secondary: #16302a;
+  --secondary-foreground: #a9efd9;
+  --muted: #241f1a;
+  --muted-foreground: #a89f8f;
+  --accent: #2a251f;
+  --accent-foreground: #f1ece1;
+  --destructive: #ff6b5e;
+  --destructive-foreground: #1a1210;
+  --warn: #e0a94a;
+
+  --border: #302c26;
+  --input: #3a352e;
+  --ring: #6fd6ba;
+
+  --chart-1: #6fd6ba;
+  --chart-2: #e0a94a;
+  --chart-3: #7fb3d5;
+  --chart-4: #b49ad6;
+  --chart-5: #d99783;
+
+  --sidebar: #1b1917;
+  --sidebar-foreground: #f1ece1;
+  --sidebar-primary: #6fd6ba;
+  --sidebar-primary-foreground: #0b2b23;
+  --sidebar-accent: #2a251f;
+  --sidebar-accent-foreground: #f1ece1;
+  --sidebar-border: #302c26;
+  --sidebar-ring: #6fd6ba;
 }
 
-/* 把语义 token 映射成 Tailwind 工具类：bg-paper / text-ink / border-line / rounded-control ... */
+/* 语义 token → Tailwind 工具类（bg-background / text-foreground / rounded-lg ...） */
 @theme inline {
-  --color-paper: var(--paper);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-ink-muted: var(--ink-muted);
-  --color-line: var(--line);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-warn: var(--warn);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-control: var(--control-radius);
-  --radius-panel: var(--panel-radius);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 
   --font-sans: var(--font-app-sans);
   --font-serif: var(--font-app-serif);
+  --font-heading: var(--font-app-serif);
   --font-mono: var(--font-app-mono);
 
   --ease-standard: var(--motion-ease);
@@ -79,21 +171,21 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  * {
+    @apply border-border outline-ring/50;
+  }
+
   body {
-    background-color: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-app-sans);
+    @apply bg-background font-sans text-foreground;
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
-    border-radius: var(--control-radius);
   }
 
   ::selection {
-    background-color: var(--accent-soft);
-    color: var(--ink);
+    @apply bg-secondary text-secondary-foreground;
   }
 
   /* 全局降级动画：!important 是为了压过工具类设置的过渡，属规则允许的例外 */

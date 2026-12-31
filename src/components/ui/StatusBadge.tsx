@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import type { CapabilityStatus } from "@/lib/workbench";
 
 const STATUS_LABEL: Record<CapabilityStatus, string> = {
@@ -7,9 +8,9 @@ const STATUS_LABEL: Record<CapabilityStatus, string> = {
 };
 
 const STATUS_STYLE: Record<CapabilityStatus, string> = {
-  done: "border-accent/25 bg-accent-soft text-accent-ink",
-  active: "border-warn/35 bg-warn/10 text-warn",
-  planned: "border-line bg-surface text-ink-muted",
+  done: "bg-secondary text-secondary-foreground",
+  active: "bg-warn/10 text-warn ring-warn/30",
+  planned: "text-muted-foreground ring-border",
 };
 
 interface StatusBadgeProps {
@@ -18,10 +19,8 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ status }: StatusBadgeProps) {
   return (
-    <span
-      className={`inline-flex items-center rounded-control border px-2 py-0.5 text-xs leading-5 font-medium ${STATUS_STYLE[status]}`}
-    >
+    <Badge variant="outline" className={STATUS_STYLE[status]}>
       {STATUS_LABEL[status]}
-    </span>
+    </Badge>
   );
 }

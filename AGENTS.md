@@ -22,8 +22,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - 形态：Web（PC / H5 响应式），无小程序与原生端
 - 技术栈：Next.js 16（App Router）+ React 19 + TypeScript strict + Tailwind CSS v4
+- UI：shadcn/ui（`components.json`，radix + lucide），图标 `lucide-react`，变体 `class-variance-authority`，类名合并 `cn`，动画 `tw-animate-css`，排版 `@tailwindcss/typography`（`prose`）
+- 主题：`next-themes`（`attribute="class"`，默认跟随系统，`<html class="dark">` 切换），切换按钮在 `components/layout/ThemeToggle.tsx`
 - 包管理：pnpm；Node ≥ 22.12（当前运行时 22）
-- 设计系统：设计 token 在 `src/app/globals.css`（`:root` 定义、`@theme inline` 映射为工具类），方向为「纸墨青」暖纸底 + 墨色 + 单一青绿强调色，深色跟随 `prefers-color-scheme`
+- 设计系统：设计 token 在 `src/app/globals.css`（`:root` 语义色 + `.dark` 暗色 + `@theme inline` 映射），命名与 shadcn 一致；方向为「纸墨青」暖纸底 + 墨色 + 单一青绿主色
 - 后端：`ai-app-journey-backend`（FastAPI），地址放 `.env.local` 的 `NEXT_PUBLIC_API_BASE_URL`
 
 ## 必读命令
@@ -37,7 +39,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ```
 src/app/          路由、layout、页面、globals.css；页面只做拼装
-src/components/   layout/ 骨架 · workbench/ 业务组件 · ui/ 通用组件
+src/components/   layout/ 骨架 · workbench/ 业务组件 · ui/ shadcn 生成的基础组件
 src/lib/          常量、类型、纯函数（内容数据集中在 lib/workbench.ts）
 src/api/          接口封装（待建；组件不直接 fetch，一律走 api 层）
 src/hooks/        自定义 hook（待建）
@@ -59,9 +61,17 @@ src/types/        跨模块共享类型（待建）
 
 ## 设计与样式规则
 
-- 颜色 / 圆角 / 动效只用 token：`bg-paper`、`text-ink`、`text-ink-muted`、`border-line`、`bg-accent`、`text-accent-ink`、`bg-accent-soft`、`rounded-control`、`rounded-panel`、`ease-standard`
+- 颜色 / 圆角 / 动效只用语义类：`bg-background`、`text-foreground`、`bg-card`、`text-card-foreground`、`text-muted-foreground`、`bg-muted`、`border-border`、`bg-primary`、`text-primary-foreground`、`bg-secondary`、`text-secondary-foreground`、`bg-accent`（hover 底色）、`text-destructive`、`text-warn`，圆角用 `rounded-lg` 等派生档位，动效用 `ease-standard`
 - 不写死 hex / rgb / px 魔法数；不用 `!important`（全局 reduced-motion 降级除外，已注明）
-- 图标用图标库（项目引入后统一走它），不用 emoji 当图标
+- 图标用 `lucide-react`，不用 emoji 当图标
+
+## 组件约定（shadcn/ui）
+
+- 新增基础组件走 `pnpm dlx shadcn@latest add <name>`，落在 `src/components/ui/`，**不要手改生成文件的结构**，需要变体时在业务组件里用 `className` + `cn()`
+- 已有：`button` / `badge` / `card` / `input` / `label` / `separator` / `skeleton`；业务专属在 `workbench/`、`layout/`
+- 组件树从 `@/components/ui/...` 引，不要引 `radix-ui` 原语到业务组件（除新增 shadcn 组件外）
+- 主题相关样式统一走 token，不写 `dark:` 硬编码颜色（需要时用同语义 token，主题切换后自动变）
+- 自定义业务组件优先组合 Card / Badge / Button 等已有原语，不重复造按钮与卡片
 - 断点 640 / 768 / 1024 / 1280，移动优先；动效 ≤ 200ms，`prefers-reduced-motion` 已全局降级
 - 交互状态齐全：hover / focus-visible / disabled / loading / empty / error / skeleton
 - 禁止默认 AI 味：不要紫色渐变、三栏卡片堆砌、Inter 默认字体

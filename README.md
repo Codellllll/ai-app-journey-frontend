@@ -12,7 +12,9 @@
 ## 技术栈
 
 - Next.js 16（App Router）+ React 19 + TypeScript（strict）
-- Tailwind CSS v4（设计 token 在 `src/app/globals.css`）
+- Tailwind CSS v4（设计 token 在 `src/app/globals.css`，语义色与 shadcn 一致）
+- shadcn/ui（`components.json`，radix 原语 + `class-variance-authority` + `cn`）：`src/components/ui/` 已有 button / badge / card / input / label / separator / skeleton
+- 图标 `lucide-react`；主题 `next-themes`（跟随系统，可切换）；动画 `tw-animate-css`；排版 `@tailwindcss/typography`
 - ESLint 10（flat config）+ Prettier + `prettier-plugin-tailwindcss`
 - Vitest + Testing Library（jsdom）
 - 包管理 pnpm；Node ≥ 22.12
@@ -45,10 +47,18 @@ src/
   components/
     layout/            页头页脚等骨架
     workbench/         本项目的业务组件（接入清单、能力路线）
-    ui/                通用基础组件
+    ui/                shadcn/ui 生成的基础组件（button / badge / card / input / label / separator / skeleton）
   lib/                 常量、类型与纯函数（workbench.ts 为工作台内容数据）
   test/                Vitest 启动文件
 ```
+
+## 新增 UI 组件
+
+```bash
+pnpm dlx shadcn@latest add dialog select scroll-area   # 生成的组件落在 src/components/ui/
+```
+
+生成后按项目 Prettier 规则格式化即可（`pnpm format`）。主题色不要再写死 hex，统一改 `src/app/globals.css` 里的语义 token。
 
 约定与代码规则见 [AGENTS.md](./AGENTS.md)。
 
