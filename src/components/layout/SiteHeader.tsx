@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { REPO_LINKS } from "@/lib/journey";
+import { REPO_LINKS } from "@/lib/workbench";
 
 const EXTERNAL_LINK_CLASS =
   "rounded-control text-sm text-ink-muted underline-offset-4 transition-colors hover:text-accent-ink hover:underline";
@@ -13,10 +13,10 @@ export function SiteHeader() {
           aria-hidden="true"
           className="grid size-8 place-items-center rounded-control bg-accent font-serif text-sm text-paper"
         >
-          旅
+          答
         </span>
         <span className="font-serif text-lg text-ink transition-colors group-hover:text-accent-ink">
-          AI App Journey
+          游戏账号客服 RAG
         </span>
       </Link>
       <nav aria-label="仓库链接" className="flex items-center gap-5">

@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI App Journey · 12 周 AI 应用开发前端",
-  description: "流式聊天、文档管理与出处引用的前端工作台，对接 FastAPI RAG 后端。",
+  title: "游戏账号客服 RAG 工作台",
+  description: "游戏账号客服知识库问答前端：流式回答、出处引用与文档入库管理。",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

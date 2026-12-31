@@ -1,19 +1,19 @@
-import type { MilestoneStatus } from "@/lib/journey";
+import type { CapabilityStatus } from "@/lib/workbench";
 
-const STATUS_LABEL: Record<MilestoneStatus, string> = {
-  done: "已完成",
-  active: "进行中",
+const STATUS_LABEL: Record<CapabilityStatus, string> = {
+  done: "已就绪",
+  active: "开发中",
   planned: "待开始",
 };
 
-const STATUS_STYLE: Record<MilestoneStatus, string> = {
+const STATUS_STYLE: Record<CapabilityStatus, string> = {
   done: "border-accent/25 bg-accent-soft text-accent-ink",
   active: "border-warn/35 bg-warn/10 text-warn",
   planned: "border-line bg-surface text-ink-muted",
 };
 
 interface StatusBadgeProps {
-  status: MilestoneStatus;
+  status: CapabilityStatus;
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {

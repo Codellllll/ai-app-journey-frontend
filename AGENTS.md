@@ -37,8 +37,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ```
 src/app/          路由、layout、页面、globals.css；页面只做拼装
-src/components/   layout/ 骨架 · journey/ 业务组件 · ui/ 通用组件
-src/lib/          常量、类型、纯函数（内容数据集中在 lib/journey.ts）
+src/components/   layout/ 骨架 · workbench/ 业务组件 · ui/ 通用组件
+src/lib/          常量、类型、纯函数（内容数据集中在 lib/workbench.ts）
 src/api/          接口封装（待建；组件不直接 fetch，一律走 api 层）
 src/hooks/        自定义 hook（待建）
 src/types/        跨模块共享类型（待建）
@@ -54,7 +54,7 @@ src/types/        跨模块共享类型（待建）
 - 默认 `const`、一律 `===`；早返回，嵌套 ≤ 3 层；单函数 ≤ 50 行；单文件 ≤ 300 行；组件 ≤ 200 行
 - 命名：组件 PascalCase 多词且文件名与导出同名；变量/函数 camelCase；常量 UPPER_SNAKE；类型 PascalCase 无 `I` 前缀；布尔 `is/has/can/should`；hook `useXxx`；事件处理 `handleXxx`
 - 导入顺序：node → 第三方 → `@/` → 相对 → 样式，组间空行
-- 文案集中在 `src/lib/journey.ts` 等内容模块，组件里不散落长文案
+- 文案集中在 `src/lib/workbench.ts` 等内容模块，组件里不散落长文案
 - 不留 `console.log`、注释掉的死代码、未用 import；`eslint-disable` 必须带 `-- 原因`
 
 ## 设计与样式规则

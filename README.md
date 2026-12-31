@@ -1,6 +1,6 @@
 # ai-app-journey-frontend
 
-前端转 AI 应用开发 12 周学习计划的前端仓库。
+游戏账号客服 RAG 的前端工作台。
 
 ## 项目路线
 
@@ -44,9 +44,9 @@ src/
   app/                 路由与页面（layout.tsx / page.tsx / globals.css）
   components/
     layout/            页头页脚等骨架
-    journey/           本项目的业务组件（清单、路线图）
+    workbench/         本项目的业务组件（接入清单、能力路线）
     ui/                通用基础组件
-  lib/                 常量、类型与纯函数（journey.ts 为项目内容数据）
+  lib/                 常量、类型与纯函数（workbench.ts 为工作台内容数据）
   test/                Vitest 启动文件
 ```
 

@@ -2,16 +2,16 @@
 
 import { useId, useState } from "react";
 
-import { WEEK_TASKS } from "@/lib/journey";
+import { CHECKLIST_TASKS } from "@/lib/workbench";
 
-export function WeekChecklist() {
+export function ReadinessChecklist() {
   const baseId = useId();
   const headingId = `${baseId}-heading`;
   const [doneIds, setDoneIds] = useState<ReadonlySet<string>>(
-    () => new Set(WEEK_TASKS.filter((task) => task.done).map((task) => task.id)),
+    () => new Set(CHECKLIST_TASKS.filter((task) => task.done).map((task) => task.id)),
   );
 
-  const totalCount = WEEK_TASKS.length;
+  const totalCount = CHECKLIST_TASKS.length;
   const doneCount = doneIds.size;
   const percent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
 
@@ -31,7 +31,7 @@ export function WeekChecklist() {
     <section aria-labelledby={headingId} className="flex flex-col gap-6">
       <header className="flex items-baseline justify-between gap-4 border-b border-line pb-3">
         <h2 id={headingId} className="font-serif text-2xl text-ink">
-          第 1 周 · 脚手架
+          接入清单
         </h2>
         <p className="text-sm text-ink-muted tabular-nums">
           {doneCount} / {totalCount}
@@ -39,7 +39,7 @@ export function WeekChecklist() {
       </header>
       <div
         role="progressbar"
-        aria-label="本周完成度"
+        aria-label="接入完成度"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
@@ -51,7 +51,7 @@ export function WeekChecklist() {
         />
       </div>
       <ul className="flex flex-col divide-y divide-line">
-        {WEEK_TASKS.map((task) => {
+        {CHECKLIST_TASKS.map((task) => {
           const inputId = `${baseId}-${task.id}`;
           const isDone = doneIds.has(task.id);
           return (
