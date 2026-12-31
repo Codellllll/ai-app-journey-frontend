@@ -56,6 +56,7 @@ export function ChatPanel() {
           </div>
 
           <MessageList
+            key={chat.activeSessionId ?? "no-session"}
             messages={chat.messages}
             streamingContent={chat.streamingContent}
             isLoading={chat.isLoading}
