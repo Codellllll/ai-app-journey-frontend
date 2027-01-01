@@ -41,6 +41,7 @@ export function useChat(): UseChatResult {
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const loadTokenRef = useRef(0);
+  const creatingRef = useRef(false);
 
   const loadMessages = useCallback(async (sessionId: string) => {
     const token = loadTokenRef.current + 1;
@@ -113,20 +114,48 @@ export function useChat(): UseChatResult {
   );
 
   const startNewSession = useCallback(async () => {
+    const wasBusy = isStreaming || streamingContent !== null;
     stopStreaming();
     setStreamingContent(null);
     setIsStreaming(false);
     setError(null);
+
+    // 已停留在空白会话时再点「新建会话」：留在当前会话，不再堆第二个空白会话
+    const activeIsBlank = sessions.some(
+      (session) => session.id === activeSessionId && session.messageCount === 0,
+    );
+    if (activeIsBlank && messages.length === 0 && !wasBusy) {
+      return;
+    }
+    // 列表里已有别的空白会话（历史残留或并发创建）：切过去复用，不再新建
+    const reusable = sessions.find(
+      (session) => session.id !== activeSessionId && session.messageCount === 0,
+    );
+    if (reusable) {
+      loadTokenRef.current += 1;
+      setActiveSessionId(reusable.id);
+      setMessages([]);
+      setIsLoading(false);
+      return;
+    }
+    // 连点/并发点击防护：同一时刻只发一次创建请求
+    if (creatingRef.current) {
+      return;
+    }
+    creatingRef.current = true;
     try {
       const session = await createSession();
+      loadTokenRef.current += 1;
       setSessions((prev) => [session, ...prev]);
       setActiveSessionId(session.id);
       setMessages([]);
       setIsLoading(false);
     } catch (caught) {
       setError(toMessage(caught, "新建会话失败"));
+    } finally {
+      creatingRef.current = false;
     }
-  }, [stopStreaming]);
+  }, [activeSessionId, isStreaming, messages.length, sessions, stopStreaming, streamingContent]);
 
   const sendMessage = useCallback(
     async (rawContent: string) => {
