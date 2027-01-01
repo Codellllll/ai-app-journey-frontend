@@ -36,7 +36,7 @@ export function ChatPanel() {
                 className="size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <h1 className="truncate font-serif text-base text-card-foreground">
+              <h1 className="truncate font-sans text-base text-card-foreground">
                 {chat.activeSession?.title ?? "客服问答"}
               </h1>
             </div>

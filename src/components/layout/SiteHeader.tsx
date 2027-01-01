@@ -11,11 +11,11 @@ export function SiteHeader() {
       <Link href="/" className="group flex items-center gap-2.5">
         <span
           aria-hidden="true"
-          className="grid size-8 place-items-center rounded-lg bg-primary font-serif text-sm text-primary-foreground"
+          className="grid size-7 place-items-center rounded-md bg-foreground font-mono text-xs text-background"
         >
           答
         </span>
-        <span className="font-serif text-lg text-foreground transition-colors group-hover:text-primary">
+        <span className="text-sm font-semibold tracking-tight text-foreground transition-colors group-hover:text-primary">
           游戏账号客服 RAG
         </span>
       </Link>

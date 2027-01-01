@@ -9,7 +9,7 @@ export function CapabilityBoard() {
       <CardHeader className="border-b border-border [.border-b]:pb-4">
         <div className="flex items-baseline justify-between gap-4">
           <CardTitle>
-            <h2 id="capability-heading" className="font-serif text-xl">
+            <h2 id="capability-heading" className="font-sans text-xl">
               能力路线
             </h2>
           </CardTitle>

@@ -54,7 +54,7 @@ export function KnowledgePanel() {
       <main className="flex flex-1 flex-col gap-6 pb-16">
         <header className="border-b border-border pt-4 pb-6">
           <p className="font-mono text-xs tracking-[0.2em] text-primary uppercase">RAG 知识库</p>
-          <h1 className="mt-3 font-serif text-3xl text-foreground">文档知识库</h1>
+          <h1 className="mt-3 font-sans text-3xl text-foreground">文档知识库</h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-pretty text-muted-foreground">
             上传客服规则、交易条款等文档，查看解析与切片状态；只有「已就绪」的文档才会进入检索范围。
           </p>
@@ -63,7 +63,7 @@ export function KnowledgePanel() {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2 className="font-serif text-xl">上传文档</h2>
+              <h2 className="font-sans text-xl">上传文档</h2>
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -99,7 +99,7 @@ export function KnowledgePanel() {
           <CardHeader className="border-b border-border [.border-b]:pb-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <CardTitle>
-                <h2 className="font-serif text-xl">文档列表</h2>
+                <h2 className="font-sans text-xl">文档列表</h2>
               </CardTitle>
               <p className="text-xs text-muted-foreground tabular-nums">
                 {documents.length} 个文档 · {readyCount} 已就绪

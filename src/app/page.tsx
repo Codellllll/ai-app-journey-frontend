@@ -25,7 +25,7 @@ function HeroSection() {
       <p className="font-mono text-xs tracking-[0.2em] text-primary uppercase">
         游戏账号客服 · 知识库问答
       </p>
-      <h1 className="mt-4 font-serif text-3xl leading-tight text-balance text-foreground sm:text-5xl">
+      <h1 className="mt-4 font-sans text-3xl leading-tight text-balance text-foreground sm:text-5xl">
         账号问题答得准，
         <br />
         每句都找得到出处

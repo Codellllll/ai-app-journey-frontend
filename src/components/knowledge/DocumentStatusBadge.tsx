@@ -17,7 +17,7 @@ const STATUS_META: Record<DocumentStatus, StatusMeta> = {
   },
   ready: {
     label: "已就绪",
-    className: "bg-secondary text-secondary-foreground",
+    className: "bg-success/10 text-success ring-success/25",
     Icon: CheckCircle2,
   },
   failed: {

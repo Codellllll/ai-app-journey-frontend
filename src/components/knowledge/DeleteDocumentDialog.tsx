@@ -26,7 +26,7 @@ export function DeleteDocumentDialog({
     <Dialog open={target !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-serif text-lg">删除文档</DialogTitle>
+          <DialogTitle className="font-sans text-lg">删除文档</DialogTitle>
           <DialogDescription>
             删除「{target?.name}」后，它已生成的 {target?.chunkCount ?? 0}{" "}
             个切片会一并移除，客服将无法再检索到相关内容。此操作不可撤销。

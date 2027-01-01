@@ -58,7 +58,7 @@ export function LoginDialog({ open, onOpenChange, redirectTo = "/chat" }: LoginD
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-serif text-lg">登录客服工作台</DialogTitle>
+          <DialogTitle className="font-sans text-lg">登录客服工作台</DialogTitle>
           <DialogDescription>
             演示环境：任意用户名 + 6 位以上密码即可登录（如 kefu / {DEMO_PASSWORD}），暂不对接后端。
           </DialogDescription>

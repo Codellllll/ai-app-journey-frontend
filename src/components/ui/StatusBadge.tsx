@@ -8,7 +8,7 @@ const STATUS_LABEL: Record<CapabilityStatus, string> = {
 };
 
 const STATUS_STYLE: Record<CapabilityStatus, string> = {
-  done: "bg-secondary text-secondary-foreground",
+  done: "bg-success/10 text-success ring-success/25",
   active: "bg-warn/10 text-warn ring-warn/30",
   planned: "text-muted-foreground ring-border",
 };

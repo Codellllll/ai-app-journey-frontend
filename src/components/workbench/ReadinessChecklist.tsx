@@ -33,7 +33,7 @@ export function ReadinessChecklist() {
       <CardHeader className="border-b border-border [.border-b]:pb-4">
         <div className="flex items-baseline justify-between gap-4">
           <CardTitle>
-            <h2 id={headingId} className="font-serif text-xl">
+            <h2 id={headingId} className="font-sans text-xl">
               接入清单
             </h2>
           </CardTitle>

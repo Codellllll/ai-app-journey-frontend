@@ -9,111 +9,112 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ═══ 设计 token：纸墨青 ═══
-   方向：暖纸底 + 墨色正文 + 单一青绿主色；衬线标题、等宽数字。
-   变量命名与 shadcn/ui 约定一致（background / foreground / card / primary / muted ...），
-   shadcn 组件和自写组件共用同一套语义类：bg-background text-foreground bg-card
-   border-border text-muted-foreground bg-primary text-primary-foreground ...
-   组件里不写死 hex 与 px；色值只在 :root 与 .dark 出现。
-   深色由 next-themes 切 <html class="dark">。 */
+/* ═══ 设计 token：Codex 深色风（中性 zinc + 蓝色强调）═══
+   方向：参考 Codex 桌面端——深色近黑底（#09090b）、抬升一档的面板（#111113）、
+   发丝级边框、极小圆角、等宽数字；主色是明亮的蓝（#339cff），浅色模式用纯白 + 深一档的蓝。
+   变量命名与 shadcn/ui 一致（background / foreground / card / primary / muted ...），
+   shadcn 组件和自写组件共用同一套语义类。色值只在 :root 与 .dark 出现。
+   深色由 <html class="dark"> 切换（src/lib/theme.ts）。 */
 :root {
   color-scheme: light;
 
-  /* 语义色 */
-  --background: #f5f1e8;
-  --foreground: #1a1815;
-  --card: #fffcf6;
-  --card-foreground: #1a1815;
-  --popover: #fffcf6;
-  --popover-foreground: #1a1815;
-  --primary: #0d6a56;
-  --primary-foreground: #f9f6ee;
-  --secondary: #d8ebe4;
-  --secondary-foreground: #084c3d;
-  --muted: #ece5d8;
-  --muted-foreground: #62594c;
-  --accent: #e9e2d5;
-  --accent-foreground: #1a1815;
-  --destructive: #b3261e;
-  --destructive-foreground: #fdf7f6;
-  --warn: #8a5200;
+  /* 语义色：Codex Light（纯白主区 + 浅灰侧栏 + 蓝主色） */
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6b74;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --warn: #b45309;
+  --success: #15803d;
 
-  --border: #ded5c4;
-  --input: #d5cbb7;
-  --ring: #0d6a56;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #2563eb;
 
   /* 图表色：后续评测报告用 */
-  --chart-1: #0d6a56;
-  --chart-2: #8a5200;
-  --chart-3: #3f6b8f;
-  --chart-4: #7a5a9a;
-  --chart-5: #a15c4a;
+  --chart-1: #2563eb;
+  --chart-2: #0891b2;
+  --chart-3: #16a34a;
+  --chart-4: #d97706;
+  --chart-5: #db2777;
 
-  /* 侧栏：后续会话列表用 */
-  --sidebar: #fffcf6;
-  --sidebar-foreground: #1a1815;
-  --sidebar-primary: #0d6a56;
-  --sidebar-primary-foreground: #f9f6ee;
-  --sidebar-accent: #e9e2d5;
-  --sidebar-accent-foreground: #1a1815;
-  --sidebar-border: #ded5c4;
-  --sidebar-ring: #0d6a56;
+  /* 侧栏（会话列表等） */
+  --sidebar: #fafafa;
+  --sidebar-foreground: #09090b;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f4f4f5;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #2563eb;
 
   /* 圆角基准：其余档位在 @theme inline 里按比例派生 */
-  --radius: 0.375rem;
+  --radius: 0.5rem;
 
   /* 动效（≤ 200ms） */
   --motion-duration-fast: 150ms;
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
 
-  /* 字体：中文优先本机字体，不依赖外部字体请求 */
+  /* 字体：中文优先本机字体，界面与标题统一无衬线，数字/标签用等宽 */
   --font-app-sans:
-    "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei",
-    ui-sans-serif, system-ui, sans-serif;
-  --font-app-serif:
-    "Source Han Serif SC", "Noto Serif SC", "Songti SC", "SimSun", ui-serif, Georgia, serif;
+    "Inter", "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Noto Sans SC",
+    "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font-app-serif: var(--font-app-sans);
   --font-app-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #12110f;
-  --foreground: #f1ece1;
-  --card: #1b1917;
-  --card-foreground: #f1ece1;
-  --popover: #1b1917;
-  --popover-foreground: #f1ece1;
-  --primary: #6fd6ba;
-  --primary-foreground: #0b2b23;
-  --secondary: #16302a;
-  --secondary-foreground: #a9efd9;
-  --muted: #241f1a;
-  --muted-foreground: #a89f8f;
-  --accent: #2a251f;
-  --accent-foreground: #f1ece1;
-  --destructive: #ff6b5e;
-  --destructive-foreground: #1a1210;
-  --warn: #e0a94a;
+  /* 语义色：Codex Dark（#09090b 底 + #111113 面板 + #339cff 主色） */
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #111113;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --primary: #339cff;
+  --primary-foreground: #04121f;
+  --secondary: #232326;
+  --secondary-foreground: #fafafa;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: #232326;
+  --accent-foreground: #fafafa;
+  --destructive: #f87171;
+  --destructive-foreground: #1a0d0c;
+  --warn: #fbbf24;
+  --success: #4ade80;
 
-  --border: #302c26;
-  --input: #3a352e;
-  --ring: #6fd6ba;
+  --border: #26262a;
+  --input: #2f2f35;
+  --ring: #339cff;
 
-  --chart-1: #6fd6ba;
-  --chart-2: #e0a94a;
-  --chart-3: #7fb3d5;
-  --chart-4: #b49ad6;
-  --chart-5: #d99783;
+  --chart-1: #339cff;
+  --chart-2: #22d3ee;
+  --chart-3: #4ade80;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
 
-  --sidebar: #1b1917;
-  --sidebar-foreground: #f1ece1;
-  --sidebar-primary: #6fd6ba;
-  --sidebar-primary-foreground: #0b2b23;
-  --sidebar-accent: #2a251f;
-  --sidebar-accent-foreground: #f1ece1;
-  --sidebar-border: #302c26;
-  --sidebar-ring: #6fd6ba;
+  --sidebar: #111113;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #339cff;
+  --sidebar-primary-foreground: #04121f;
+  --sidebar-accent: #232326;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #26262a;
+  --sidebar-ring: #339cff;
 }
 
 /* 语义 token → Tailwind 工具类（bg-background / text-foreground / rounded-lg ...） */
@@ -135,6 +136,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warn: var(--warn);
+  --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -162,7 +164,7 @@
 
   --font-sans: var(--font-app-sans);
   --font-serif: var(--font-app-serif);
-  --font-heading: var(--font-app-serif);
+  --font-heading: var(--font-app-sans);
   --font-mono: var(--font-app-mono);
 
   --ease-standard: var(--motion-ease);
@@ -180,6 +182,7 @@
 
   body {
     @apply bg-background font-sans text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   :focus-visible {
@@ -188,7 +191,29 @@
   }
 
   ::selection {
-    @apply bg-secondary text-secondary-foreground;
+    @apply bg-primary/20 text-foreground;
+  }
+
+  /* 细滚动条，贴近桌面端观感 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-color: var(--border);
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-foreground);
   }
 
   /* 全局降级动画：!important 是为了压过工具类设置的过渡，属规则允许的例外 */

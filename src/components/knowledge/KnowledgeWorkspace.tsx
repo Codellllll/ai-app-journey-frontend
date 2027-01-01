@@ -25,7 +25,7 @@ export function KnowledgeWorkspace() {
         <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <Lock aria-hidden="true" className="size-4" />
         </span>
-        <h1 className="font-serif text-2xl text-foreground">登录后管理知识库</h1>
+        <h1 className="font-sans text-2xl text-foreground">登录后管理知识库</h1>
         <p className="max-w-sm text-sm leading-6 text-muted-foreground">
           {isReady
             ? "知识库包含客服规则文档，登录后才能上传、重新入库与删除。"
