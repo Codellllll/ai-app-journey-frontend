@@ -21,9 +21,11 @@ import { DEMO_PASSWORD, validateLoginInput } from "@/lib/auth";
 interface LoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 登录成功后的落点，默认进入客服问答 */
+  redirectTo?: string;
 }
 
-export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
+export function LoginDialog({ open, onOpenChange, redirectTo = "/chat" }: LoginDialogProps) {
   const router = useRouter();
   const { login } = useAuth();
   const [username, setUsername] = useState("");
@@ -44,7 +46,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
     try {
       await login({ username, password });
       onOpenChange(false);
-      router.push("/chat");
+      router.push(redirectTo);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "登录失败，请重试");
     } finally {

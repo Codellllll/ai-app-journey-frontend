@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogIn, LogOut, MessageSquareText } from "lucide-react";
+import { BookOpen, LogIn, LogOut, MessageSquareText } from "lucide-react";
 
 import { LoginDialog } from "@/components/auth/LoginDialog";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -60,6 +60,12 @@ export function AuthActions() {
           <Link href="/chat">
             <MessageSquareText aria-hidden="true" />
             客服问答
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/knowledge">
+            <BookOpen aria-hidden="true" />
+            RAG 知识库
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={handleLogout}>

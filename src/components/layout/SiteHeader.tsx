@@ -20,6 +20,9 @@ export function SiteHeader() {
         </span>
       </Link>
       <nav aria-label="账号与仓库" className="flex items-center gap-1">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/knowledge">知识库</Link>
+        </Button>
         <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
           <a href={REPO_LINKS.frontend} target="_blank" rel="noreferrer">
             前端仓库
