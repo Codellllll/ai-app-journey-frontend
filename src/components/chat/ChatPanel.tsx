@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BarChart3, MessageSquareText } from "lucide-react";
 
-import type { ChatSession } from "@/api/chat-types";
+import { NEW_SESSION_TITLE, type ChatSession } from "@/api/chat-types";
 import { Composer } from "@/components/chat/Composer";
 import { DeleteSessionDialog } from "@/components/chat/DeleteSessionDialog";
 import { MessageList } from "@/components/chat/MessageList";
@@ -19,7 +19,8 @@ export function ChatPanel() {
   const [renameTarget, setRenameTarget] = useState<ChatSession | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null);
   const [isUsageOpen, setIsUsageOpen] = useState(false);
-  const canAsk = Boolean(chat.activeSessionId) && !chat.isLoading;
+  // 草稿态（没有 activeSessionId）也能直接提问：首条消息发出时才创建会话
+  const canAsk = !chat.isLoading;
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-6xl flex-col px-4 sm:px-6">
@@ -51,7 +52,8 @@ export function ChatPanel() {
                 aria-hidden="true"
               />
               <h1 className="truncate font-sans text-base text-card-foreground">
-                {chat.activeSession?.title ?? (chat.isLoadingSessions ? "加载中…" : "客服问答")}
+                {chat.activeSession?.title ??
+                  (chat.isLoadingSessions ? "加载中…" : NEW_SESSION_TITLE)}
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -82,7 +84,7 @@ export function ChatPanel() {
           </div>
 
           <MessageList
-            key={chat.activeSessionId ?? "no-session"}
+            key={chat.viewKey}
             messages={chat.messages}
             streamingContent={chat.streamingContent}
             isLoading={chat.isLoading}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/api/http";
 import type { ChatMessage, ChatSession } from "@/api/chat-types";
@@ -18,8 +18,11 @@ export interface UseChatResult {
   readonly hasMoreSessions: boolean;
   readonly isLoadingMoreSessions: boolean;
   readonly isLoadingSessions: boolean;
+  /** 当前会话 id；null 表示草稿态（新对话还没发第一条消息、尚未落库） */
   readonly activeSessionId: string | null;
   readonly activeSession: ChatSession | null;
+  /** 消息列表的挂载键：切会话 / 进入草稿时递增，草稿首次发消息落库时不递增（避免流式中途重挂载） */
+  readonly viewKey: number;
   readonly messages: ChatMessage[];
   readonly isLoading: boolean;
   readonly hasOlder: boolean;
@@ -41,11 +44,15 @@ export interface UseChatResult {
 /**
  * 问答页总控：会话列表（offset 分页） + 消息历史（游标分页） + SSE 流式问答。
  * 细节拆在三个子 hook：useChatSessions / useChatMessages / useChatStream。
+ *
+ * 新对话是「草稿态」：没有历史会话或点「新建会话」时 activeSessionId=null，
+ * 侧栏不出现空会话条目；直到用户发出第一条消息才 POST /conversations 落库。
  */
 export function useChat(): UseChatResult {
   const { user, logout } = useAuth();
   const token = user?.token ?? "";
   const [error, setError] = useState<string | null>(null);
+  const [viewKey, setViewKey] = useState(0);
 
   const handleFailure = useCallback(
     (caught: unknown, fallback: string): string => {
@@ -68,7 +75,6 @@ export function useChat(): UseChatResult {
     bootstrap: bootstrapSessions,
     createSession,
     deleteSession: deleteSessionRequest,
-    findBlankSession,
     applyConversation,
     refreshConversation,
     loadMoreSessions,
@@ -86,6 +92,9 @@ export function useChat(): UseChatResult {
 
   const stream = useChatStream(token);
   const { send: sendStream, stop: stopStream, isStreaming, streamingContent } = stream;
+
+  const sendingRef = useRef(false);
+  const bumpView = useCallback(() => setViewKey((key) => key + 1), []);
 
   useEffect(() => {
     if (!token) {
@@ -116,9 +125,10 @@ export function useChat(): UseChatResult {
       stopStream();
       setError(null);
       setActiveSessionId(sessionId);
+      bumpView();
       void loadLatest(sessionId);
     },
-    [stopStream, setActiveSessionId, loadLatest],
+    [stopStream, setActiveSessionId, bumpView, loadLatest],
   );
 
   const selectSession = useCallback(
@@ -131,36 +141,25 @@ export function useChat(): UseChatResult {
     [activeSessionId, isStreaming, openSession],
   );
 
-  const startNewSession = useCallback(async () => {
+  const startNewSession = useCallback(() => {
     const wasBusy = isStreaming || streamingContent !== null;
+    const alreadyDraft = activeSessionId === null && history.messages.length === 0;
     stopStream();
     setError(null);
-    // 已停留在空白会话（0 条消息）：留在当前会话，不再堆第二个空白会话
-    const activeIsBlank = sessionList.some(
-      (session) => session.id === activeSessionId && session.messageCount === 0,
-    );
-    if (activeIsBlank && history.messages.length === 0 && !wasBusy) {
+    if (alreadyDraft && !wasBusy) {
       return;
     }
-    // 列表里已有别的空白会话：切过去复用
-    const reusable = findBlankSession(activeSessionId);
-    if (reusable) {
-      openSession(reusable.id);
-      return;
-    }
-    const created = await createSession();
-    if (created) {
-      resetMessages();
-    }
+    // 进入草稿态：不建空会话，侧栏不留「新会话」条目，第一条消息发出时才落库
+    setActiveSessionId(null);
+    resetMessages();
+    bumpView();
   }, [
     activeSessionId,
-    createSession,
-    findBlankSession,
+    bumpView,
     history.messages.length,
     isStreaming,
-    openSession,
     resetMessages,
-    sessionList,
+    setActiveSessionId,
     stopStream,
     streamingContent,
   ]);
@@ -178,17 +177,14 @@ export function useChat(): UseChatResult {
         openSession(fallback.id);
         return;
       }
-      // 删掉最后一个会话：补建一条空白会话，避免界面停在无会话状态
-      const created = await createSession();
-      if (created) {
-        resetMessages();
-      } else {
-        setActiveSessionId(null);
-      }
+      // 删掉最后一个会话：回到草稿态（不补建空会话）
+      setActiveSessionId(null);
+      resetMessages();
+      bumpView();
     },
     [
       activeSessionId,
-      createSession,
+      bumpView,
       deleteSessionRequest,
       openSession,
       resetMessages,
@@ -201,37 +197,51 @@ export function useChat(): UseChatResult {
   const sendMessage = useCallback(
     async (rawContent: string) => {
       const content = rawContent.trim();
-      const sessionId = activeSessionId;
-      if (!content || !sessionId || isStreaming) {
+      if (!content || isStreaming || sendingRef.current) {
         return;
       }
       setError(null);
-      await sendStream(sessionId, content, {
-        onUserMessage: appendMessage,
-        onAssistantMessage: appendMessage,
-        onAbortPartial: appendMessage,
-        onDone: (conversation, sid) => {
-          if (conversation) {
-            applyConversation(conversation);
-          } else {
-            void refreshConversation(sid);
+      sendingRef.current = true;
+      try {
+        let sessionId = activeSessionId;
+        if (!sessionId) {
+          // 草稿态：先把会话落库（默认标题「新会话」，后端首条消息会自动改标题），再开流
+          const created = await createSession();
+          if (!created) {
+            return;
           }
-        },
-        onStreamError: (message, sid) => {
-          setError(message);
-          // 后端已把半截回答落库（无 usage），以服务端为准静默同步一次
-          void loadLatest(sid, true).then(() => refreshConversation(sid));
-        },
-        onRequestError: (caught) => setError(handleFailure(caught, "回复失败，请重试")),
-        onAborted: (sid) => {
-          void refreshConversation(sid);
-        },
-      });
+          sessionId = created.id;
+        }
+        await sendStream(sessionId, content, {
+          onUserMessage: appendMessage,
+          onAssistantMessage: appendMessage,
+          onAbortPartial: appendMessage,
+          onDone: (conversation, sid) => {
+            if (conversation) {
+              applyConversation(conversation);
+            } else {
+              void refreshConversation(sid);
+            }
+          },
+          onStreamError: (message, sid) => {
+            setError(message);
+            // 后端已把半截回答落库（无 usage），以服务端为准静默同步一次
+            void loadLatest(sid, true).then(() => refreshConversation(sid));
+          },
+          onRequestError: (caught) => setError(handleFailure(caught, "回复失败，请重试")),
+          onAborted: (sid) => {
+            void refreshConversation(sid);
+          },
+        });
+      } finally {
+        sendingRef.current = false;
+      }
     },
     [
       activeSessionId,
       applyConversation,
       appendMessage,
+      createSession,
       handleFailure,
       isStreaming,
       loadLatest,
@@ -247,6 +257,7 @@ export function useChat(): UseChatResult {
     isLoadingSessions: sessions.isLoadingSessions,
     activeSessionId,
     activeSession: sessions.activeSession,
+    viewKey,
     messages: history.messages,
     isLoading: history.isLoading,
     hasOlder: history.hasOlder,
@@ -256,7 +267,7 @@ export function useChat(): UseChatResult {
     isStreaming,
     error,
     selectSession,
-    startNewSession: () => void startNewSession(),
+    startNewSession,
     renameSession,
     deleteSession,
     loadMoreSessions: () => void loadMoreSessions(),

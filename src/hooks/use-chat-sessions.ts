@@ -35,9 +35,7 @@ export interface ChatSessionsController {
   /** 拉第一页会话（后端 offset 分页）；新账号没有会话时建一条空白会话 */
   readonly bootstrap: () => Promise<ChatSession | null>;
   readonly loadMoreSessions: () => Promise<void>;
-  /** 列表里别的空白会话（可复用，避免点几次新建堆出多条空白会话） */
-  readonly findBlankSession: (excludeId: string | null) => ChatSession | null;
-  /** 在服务端新建会话并放到列表最前；并发点击只创建一次 */
+  /** 在服务端新建会话并放到列表最前（草稿态发第一条消息时调用）；并发只创建一次 */
   readonly createSession: () => Promise<ChatSession | null>;
   readonly renameSession: (sessionId: string, title: string) => Promise<void>;
   readonly deleteSession: (sessionId: string) => Promise<void>;
@@ -70,21 +68,14 @@ export function useChatSessions({
     setIsLoadingSessions(true);
     try {
       const page = await listConversations(token, { limit: SESSION_PAGE_SIZE, offset: 0 });
-      let items = page.items;
-      let total = page.total;
-      if (items.length === 0) {
-        // 新账号还没有会话：建一条空白会话，下次刷新会直接复用它
-        const created = await createConversation(token);
-        items = [created];
-        total = 1;
-      }
       if (!mountedRef.current) {
         return null;
       }
-      const mapped = items.map(toChatSession);
+      const mapped = page.items.map(toChatSession);
       setSessions(mapped);
-      setSessionsTotal(total);
-      const target = mapped.find((session) => session.messageCount === 0) ?? mapped[0] ?? null;
+      setSessionsTotal(page.total);
+      // 没有历史会话时不建空会话：activeSessionId 保持 null（草稿态），首次发消息才落库
+      const target = mapped[0] ?? null;
       setActiveSessionId(target?.id ?? null);
       return target;
     } finally {
@@ -125,12 +116,6 @@ export function useChatSessions({
     onError,
     onFailure,
   ]);
-
-  const findBlankSession = useCallback(
-    (excludeId: string | null): ChatSession | null =>
-      sessions.find((session) => session.id !== excludeId && session.messageCount === 0) ?? null,
-    [sessions],
-  );
 
   const createSession = useCallback(async (): Promise<ChatSession | null> => {
     if (creatingRef.current) {
@@ -217,7 +202,6 @@ export function useChatSessions({
     setActiveSessionId,
     bootstrap,
     loadMoreSessions,
-    findBlankSession,
     createSession,
     renameSession,
     deleteSession,

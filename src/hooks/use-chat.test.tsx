@@ -111,10 +111,23 @@ beforeEach(() => {
 });
 
 describe("useChat 初始化与分页", () => {
-  it("should open the blank session and load only its latest message page", async () => {
-    const c1 = conversation("c1");
-    const blank = conversation("c-blank", { title: "新会话", messageCount: 0, totalTokens: 0 });
-    vi.mocked(listConversations).mockResolvedValue({ items: [c1, blank], total: 2 });
+  it("should stay in draft state without creating a conversation when there is no history", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [], total: 0 });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    expect(createConversation).not.toHaveBeenCalled();
+    expect(result.current.sessions).toEqual([]);
+    expect(result.current.activeSessionId).toBeNull();
+    expect(result.current.messages).toEqual([]);
+    expect(listMessages).not.toHaveBeenCalled();
+  });
+
+  it("should open the most recent session and load only its latest message page", async () => {
+    const newest = conversation("c1", { updatedAt: "2027-01-02T00:00:00Z" });
+    const older = conversation("c2", { messageCount: 0 });
+    vi.mocked(listConversations).mockResolvedValue({ items: [newest, older], total: 2 });
     vi.mocked(listMessages).mockResolvedValue({
       items: [message("m2", "assistant", "旧回答")],
       hasMore: true,
@@ -124,20 +137,10 @@ describe("useChat 初始化与分页", () => {
     const { result } = renderHook(() => useChat(), { wrapper });
     await waitReady(result);
 
-    expect(result.current.activeSessionId).toBe("c-blank");
-    expect(listMessages).toHaveBeenCalledWith("jwt-token", "c-blank", { limit: 30 });
+    expect(result.current.activeSessionId).toBe("c1");
+    expect(listMessages).toHaveBeenCalledWith("jwt-token", "c1", { limit: 30 });
     expect(result.current.hasOlder).toBe(true);
     expect(createConversation).not.toHaveBeenCalled();
-  });
-
-  it("should create a blank session when the account has no conversations yet", async () => {
-    vi.mocked(listConversations).mockResolvedValue({ items: [], total: 0 });
-
-    const { result } = renderHook(() => useChat(), { wrapper });
-    await waitReady(result);
-
-    expect(createConversation).toHaveBeenCalledWith("jwt-token");
-    expect(result.current.activeSessionId).toBe("c-new");
   });
 
   it("should load older messages by cursor and merge them to the front", async () => {
@@ -292,6 +295,42 @@ describe("useChat 流式问答", () => {
     expect(result.current.activeSession?.totalTokens).toBe(115);
   });
 
+  it("should create a conversation on the first message sent from draft state", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(streamChat).mockImplementation(async (_token, body, handlers) => {
+      handlers.onUserMessage?.({
+        ...message("u1", "user", "你好"),
+        conversationId: body.conversationId,
+      });
+      handlers.onDone?.({
+        message: { ...message("a1", "assistant", "你好呀"), conversationId: body.conversationId },
+        conversation: conversation("c-new", { title: "你好", messageCount: 2, totalTokens: 20 }),
+      });
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+    expect(result.current.activeSessionId).toBeNull();
+
+    await act(async () => {
+      result.current.sendMessage("你好");
+    });
+    await waitFor(() => {
+      expect(result.current.messages).toHaveLength(2);
+    });
+
+    expect(createConversation).toHaveBeenCalledWith("jwt-token");
+    expect(streamChat).toHaveBeenCalledWith(
+      "jwt-token",
+      { conversationId: "c-new", content: "你好" },
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(result.current.activeSessionId).toBe("c-new");
+    expect(result.current.sessions.map((item) => item.id)).toEqual(["c-new"]);
+    expect(result.current.activeSession?.title).toBe("你好");
+  });
+
   it("should keep the partial answer locally when the user stops streaming", async () => {
     vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
     vi.mocked(listMessages).mockResolvedValue({ items: [], hasMore: false, nextBefore: null });
@@ -373,21 +412,23 @@ describe("useChat 流式问答", () => {
 });
 
 describe("useChat 会话管理", () => {
-  it("should not create another blank session when clicking new session on a blank one", async () => {
-    vi.mocked(listConversations).mockResolvedValue({
-      items: [conversation("c1"), conversation("c-blank", { messageCount: 0 })],
-      total: 2,
-    });
+  it("should enter draft state on new session without creating a conversation", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
 
     const { result } = renderHook(() => useChat(), { wrapper });
     await waitReady(result);
-    expect(result.current.activeSessionId).toBe("c-blank");
+    expect(result.current.activeSessionId).toBe("c1");
 
-    await act(async () => {
-      result.current.startNewSession();
+    act(() => {
       result.current.startNewSession();
     });
+    expect(result.current.activeSessionId).toBeNull();
+    expect(result.current.messages).toEqual([]);
 
+    // 已在草稿态再点一次：仍然不创建会话
+    act(() => {
+      result.current.startNewSession();
+    });
     expect(createConversation).not.toHaveBeenCalled();
   });
 
@@ -415,5 +456,14 @@ describe("useChat 会话管理", () => {
     expect(deleteConversation).toHaveBeenCalledWith("jwt-token", "c1");
     expect(result.current.sessions.map((s) => s.id)).toEqual(["c2"]);
     expect(result.current.activeSessionId).toBe("c2");
+
+    // 删掉最后一个会话后回到草稿态，不补建空会话
+    await act(async () => {
+      await result.current.deleteSession("c2");
+    });
+    await waitReady(result);
+    expect(result.current.sessions).toEqual([]);
+    expect(result.current.activeSessionId).toBeNull();
+    expect(createConversation).not.toHaveBeenCalled();
   });
 });

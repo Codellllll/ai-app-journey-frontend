@@ -63,6 +63,13 @@ describe("SessionList", () => {
     expect(trigger.parentElement).toBe(sessionButton.parentElement);
   });
 
+  it("should show an empty hint instead of a phantom new chat when there is no history", () => {
+    renderSidebar({ sessions: [], activeSessionId: null });
+
+    expect(screen.getByText("还没有历史会话")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /会话操作/ })).not.toBeInTheDocument();
+  });
+
   it("should show the load-more button only when more sessions exist", () => {
     const { rerender } = renderSidebar({ hasMore: true, onLoadMore: vi.fn() });
     expect(screen.getByRole("button", { name: "加载更多会话" })).toBeInTheDocument();

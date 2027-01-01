@@ -80,6 +80,9 @@ export function SessionList({
         </Button>
       </div>
       <nav aria-label="会话列表" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+        {sessions.length === 0 ? (
+          <p className="px-3 py-2 text-xs text-muted-foreground">还没有历史会话</p>
+        ) : null}
         {sessions.map((session) => {
           const isActive = session.id === activeSessionId;
           // 空白的新会话（0 条消息）没有可重命名/删除的意义，不显示操作菜单

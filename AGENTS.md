@@ -28,7 +28,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - 设计系统：设计 token 在 `src/app/globals.css`（`:root` 语义色 + `.dark` 暗色 + `@theme inline` 映射），命名与 shadcn 一致；方向为「纸墨青」暖纸底 + 墨色 + 单一青绿主色
 - 后端：`ai-app-journey-backend`（FastAPI），地址放 `.env.local` 的 `NEXT_PUBLIC_API_BASE_URL`
 - 路由：`/` 工作台首页；`/chat` 客服问答（需登录，未登录自动回首页）
-- 登录与问答**当前均为前端模拟**：`lib/auth.ts`（任意用户名 + 6 位密码）+ `api/mock-chat.ts`（内存会话、定时器模拟流式、前端估算 token），接后端时替换实现，页面与 hook 不动
+- 登录与问答已对接后端真实接口：`api/http.ts`（fetch 封装 + Problem Details → ApiError）、`api/auth.ts`（login/register/me）、`api/chat.ts`（会话 CRUD、消息游标分页、`/chat/stream` SSE、usage）、`api/sse.ts`（SSE 帧解析）；知识库 `/knowledge` 仍是 `api/mock-knowledge.ts` 模拟
 
 ## 必读命令
 
@@ -44,8 +44,8 @@ src/app/           路由、layout、页面、globals.css；页面只做拼装�
 src/components/    layout/ 骨架 · workbench/ 首页业务组件 · auth/ 登录与账号区 · chat/ 问答页组件 · ui/ shadcn 组件
   chat/            ChatWorkspace（登录守卫）→ ChatPanel → MessageList / MessageItem / Composer / SessionList
   providers/       AuthProvider：用 useSyncExternalStore 读 localStorage，不要在 useEffect 里 setState 写登录态（会被 react-hooks/set-state-in-effect 拦）
-src/api/           接口层：chat-types.ts（会话/消息/用量类型 + countTokens）、mock-chat.ts（模拟数据与模拟流）；组件不直接 fetch
-src/hooks/         use-chat.ts：会话加载、发送、流式增量、中断、token 刷新
+src/api/           接口层：http.ts · sse.ts · auth.ts · chat.ts · chat-types.ts（真实接口与类型）；knowledge-types.ts + mock-knowledge.ts（知识库仍为模拟）；组件不直接 fetch
+src/hooks/         use-chat.ts 总控 + use-chat-sessions.ts（会话列表 offset 分页 / CRUD）/ use-chat-messages.ts（消息游标分页 + 顶部加载）/ use-chat-stream.ts（SSE 流式与中断）
 src/lib/           常量、类型、纯函数（workbench.ts 首页内容、auth.ts/auth-store.ts 登录态、theme.ts 主题）
 ```
 
@@ -78,6 +78,14 @@ src/lib/           常量、类型、纯函数（workbench.ts 首页内容、aut
 - 断点 640 / 768 / 1024 / 1280，移动优先；动效 ≤ 200ms，`prefers-reduced-motion` 已全局降级
 - 交互状态齐全：hover / focus-visible / disabled / loading / empty / error / skeleton
 - 禁止默认 AI 味：不要紫色渐变、三栏卡片堆砌、Inter 默认字体
+
+## 问答页交互约定
+
+- **新对话 = 草稿态**（`activeSessionId === null`）：**没有对话历史时，侧栏不出现「新会话」条目**，空态只显示「还没有历史会话」提示；点「新建会话」同样只是清空当前视图进入草稿态，**不 POST 空会话**
+- 草稿态下输入框与快捷提问可用；用户**发出第一条消息时**才 `POST /api/v1/conversations` 落库，会话随之出现在侧栏（置顶），`done` 事件回填标题与统计（后端首条消息自动改标题）
+- 删除最后一个会话后回到草稿态，不补建空会话
+- 侧栏会话行：标题与「…」操作按钮在同一个 `rounded-lg` 行容器内（触发器绝对定位右上角），`…` 在悬停 / 聚焦 / 菜单打开或当前会话时显示；空白会话（`messageCount === 0`）不显示操作菜单
+- 消息列表 `key` 用 `viewKey`（切会话 / 进草稿时递增），草稿首条消息落库时不重挂载
 
 ## 性能与可访问性
 
