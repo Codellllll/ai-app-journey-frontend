@@ -7,10 +7,10 @@ const STATUS_LABEL: Record<CapabilityStatus, string> = {
   planned: "待开始",
 };
 
-const STATUS_STYLE: Record<CapabilityStatus, string> = {
-  done: "bg-success/10 text-success ring-success/25",
-  active: "bg-warn/10 text-warn ring-warn/30",
-  planned: "text-muted-foreground ring-border",
+const STATUS_VARIANT: Record<CapabilityStatus, "secondary" | "default" | "outline"> = {
+  done: "secondary",
+  active: "default",
+  planned: "outline",
 };
 
 interface StatusBadgeProps {
@@ -18,9 +18,5 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {
-  return (
-    <Badge variant="outline" className={STATUS_STYLE[status]}>
-      {STATUS_LABEL[status]}
-    </Badge>
-  );
+  return <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>;
 }
