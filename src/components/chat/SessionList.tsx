@@ -99,7 +99,7 @@ export function SessionList({
               />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-lg bg-foreground/[0.06] opacity-0 transition-opacity duration-150 ease-standard group-focus-within:opacity-100 group-hover:opacity-100 group-active:opacity-100"
+                className="pointer-events-none absolute inset-0 rounded-lg bg-foreground/[0.06] opacity-0 transition-opacity duration-150 ease-standard"
               />
               <button
                 type="button"
@@ -108,6 +108,7 @@ export function SessionList({
                 className={cn(
                   "relative flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2 text-left",
                   showMenu && "pr-8",
+                  isActive && "font-medium",
                 )}
               >
                 <span className="truncate text-sm">{session.title}</span>
@@ -124,7 +125,7 @@ export function SessionList({
                       size="icon-xs"
                       aria-label={`会话操作：${session.title}`}
                       className={cn(
-                        "group/trigger absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground transition-opacity hover:bg-transparent hover:text-foreground dark:hover:bg-transparent",
+                        "group/trigger absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer text-muted-foreground transition-opacity hover:bg-transparent hover:text-foreground dark:hover:bg-transparent",
                         isActive
                           ? "opacity-80 hover:opacity-100"
                           : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
