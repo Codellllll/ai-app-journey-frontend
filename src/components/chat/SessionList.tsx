@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "cn";
 
@@ -11,6 +12,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+import { MarqueeText } from "./MarqueeText";
 
 interface SessionListProps {
   readonly sessions: ChatSession[];
@@ -38,6 +41,9 @@ export function SessionList({
   onRename,
   onDelete,
 }: SessionListProps) {
+  // 鼠标悬停的整行（标题轮播按整行悬停触发，不要求指针落在文字上）
+  const [hoveredSessionId, setHoveredSessionId] = useState<string | null>(null);
+
   if (variant === "chips") {
     return (
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -88,7 +94,14 @@ export function SessionList({
           // 空白的新会话（0 条消息）没有可重命名/删除的意义，不显示操作菜单
           const showMenu = session.messageCount > 0;
           return (
-            <div key={session.id} className="group relative rounded-lg text-foreground">
+            <div
+              key={session.id}
+              className="group relative rounded-lg text-foreground"
+              onPointerEnter={() => setHoveredSessionId(session.id)}
+              onPointerLeave={() =>
+                setHoveredSessionId((prev) => (prev === session.id ? null : prev))
+              }
+            >
               {/* 背景显隐都用 opacity 过渡：选中常亮、悬停/聚焦/按下淡入，比直接切 background-color 更顺滑 */}
               <span
                 aria-hidden="true"
@@ -106,12 +119,16 @@ export function SessionList({
                 onClick={() => onSelect(session.id)}
                 aria-current={isActive ? "true" : undefined}
                 className={cn(
-                  "relative flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2 text-left",
+                  "relative flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg px-3 py-2 text-left",
                   showMenu && "pr-8",
                   isActive && "font-medium",
                 )}
               >
-                <span className="truncate text-sm">{session.title}</span>
+                <MarqueeText
+                  text={session.title}
+                  className="text-sm"
+                  isActive={hoveredSessionId === session.id}
+                />
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {session.messageCount} 条消息 · {session.totalTokens} tokens
                 </span>

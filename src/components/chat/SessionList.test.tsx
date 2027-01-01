@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatSession } from "@/api/chat-types";
 
@@ -40,6 +41,10 @@ function renderSidebar(overrides: Partial<Parameters<typeof SessionList>[0]> = {
     />,
   );
 }
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, "animate");
+});
 
 describe("SessionList", () => {
   it("should render session title, stats and mark the active one", () => {
@@ -87,5 +92,26 @@ describe("SessionList", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "加载更多会话" })).not.toBeInTheDocument();
+  });
+
+  it("should trigger the title marquee from hovering the whole row, not just the title", async () => {
+    // jsdom 没有 Web Animations API，补一个空实现让标题走正常轮播分支
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => ({ cancel: vi.fn() })),
+    });
+    const user = userEvent.setup();
+    renderSidebar();
+    const sessionButton = screen.getByRole("button", { name: /^账号被封怎么申诉/ });
+    const row = sessionButton.parentElement;
+    if (!row) throw new Error("会话行容器不存在");
+    const title = screen.getByText("账号被封怎么申诉");
+
+    expect(title).not.toHaveClass("w-max");
+    await user.hover(row);
+    expect(title).toHaveClass("w-max");
+    await user.unhover(row);
+    expect(title).not.toHaveClass("w-max");
   });
 });
