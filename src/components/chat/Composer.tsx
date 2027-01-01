@@ -33,7 +33,7 @@ export function Composer({
   };
 
   return (
-    <div className="border-t border-border bg-card px-4 py-3 sm:px-6">
+    <div className="border-border bg-card px-4 py-3 sm:px-6">
       <PromptInput onSubmit={handleSubmit} className="rounded-xl">
         <PromptInputBody>
           <PromptInputTextarea
@@ -47,7 +47,7 @@ export function Composer({
         <PromptInputFooter>
           <PromptInputTools>
             <span className="px-1.5 text-xs text-muted-foreground">
-              Enter 发送 · Shift + Enter 换行 · 当前为模拟回答，未接入后端
+              Enter 发送 · Shift + Enter 换行 · 回答由后端模型流式生成，可随时停止
             </span>
           </PromptInputTools>
           <div className="flex items-center gap-2">

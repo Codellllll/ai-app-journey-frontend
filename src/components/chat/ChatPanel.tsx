@@ -1,15 +1,24 @@
 "use client";
 
-import { MessageSquareText } from "lucide-react";
+import { useState } from "react";
+import { BarChart3, MessageSquareText } from "lucide-react";
 
+import type { ChatSession } from "@/api/chat-types";
 import { Composer } from "@/components/chat/Composer";
+import { DeleteSessionDialog } from "@/components/chat/DeleteSessionDialog";
 import { MessageList } from "@/components/chat/MessageList";
+import { RenameSessionDialog } from "@/components/chat/RenameSessionDialog";
 import { SessionList } from "@/components/chat/SessionList";
+import { UsageDialog } from "@/components/chat/UsageDialog";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { Button } from "@/components/ui/button";
 import { useChat } from "@/hooks/use-chat";
 
 export function ChatPanel() {
   const chat = useChat();
+  const [renameTarget, setRenameTarget] = useState<ChatSession | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null);
+  const [isUsageOpen, setIsUsageOpen] = useState(false);
   const canAsk = Boolean(chat.activeSessionId) && !chat.isLoading;
 
   return (
@@ -23,6 +32,11 @@ export function ChatPanel() {
             activeSessionId={chat.activeSessionId}
             onSelect={chat.selectSession}
             onCreate={chat.startNewSession}
+            hasMore={chat.hasMoreSessions}
+            isLoadingMore={chat.isLoadingMoreSessions}
+            onLoadMore={chat.loadMoreSessions}
+            onRename={setRenameTarget}
+            onDelete={setDeleteTarget}
           />
         </aside>
 
@@ -37,12 +51,24 @@ export function ChatPanel() {
                 aria-hidden="true"
               />
               <h1 className="truncate font-sans text-base text-card-foreground">
-                {chat.activeSession?.title ?? "客服问答"}
+                {chat.activeSession?.title ?? (chat.isLoadingSessions ? "加载中…" : "客服问答")}
               </h1>
             </div>
-            <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              会话累计 {chat.activeSession?.totalTokens ?? 0} tokens
-            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                会话累计 {chat.activeSession?.totalTokens ?? 0} tokens
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="查看会话用量"
+                disabled={!chat.activeSessionId}
+                onClick={() => setIsUsageOpen(true)}
+              >
+                <BarChart3 aria-hidden="true" />
+              </Button>
+            </div>
           </header>
 
           <div className="border-b border-border px-4 py-2 md:hidden">
@@ -62,6 +88,9 @@ export function ChatPanel() {
             isLoading={chat.isLoading}
             canAsk={canAsk}
             onQuickAsk={chat.sendMessage}
+            hasOlder={chat.hasOlder}
+            isLoadingOlder={chat.isLoadingOlder}
+            onLoadOlder={chat.loadOlderMessages}
           />
 
           {chat.error ? (
@@ -79,6 +108,31 @@ export function ChatPanel() {
           />
         </section>
       </main>
+
+      <RenameSessionDialog
+        session={renameTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRenameTarget(null);
+          }
+        }}
+        onRename={chat.renameSession}
+      />
+      <DeleteSessionDialog
+        session={deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+          }
+        }}
+        onDelete={chat.deleteSession}
+      />
+      <UsageDialog
+        open={isUsageOpen}
+        onOpenChange={setIsUsageOpen}
+        conversationId={chat.activeSessionId}
+        conversationTitle={chat.activeSession?.title}
+      />
     </div>
   );
 }

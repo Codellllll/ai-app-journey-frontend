@@ -1,3 +1,5 @@
+import type { ApiCitation } from "./chat";
+
 export type ChatRole = "user" | "assistant";
 
 export interface TokenUsage {
@@ -8,11 +10,13 @@ export interface TokenUsage {
 
 export interface ChatMessage {
   readonly id: string;
+  /** 所属会话 id（后端字段名是 conversationId，界面沿用了 sessionId） */
   readonly sessionId: string;
   readonly role: ChatRole;
   readonly content: string;
   readonly createdAt: string;
   readonly usage?: TokenUsage;
+  readonly citations?: readonly ApiCitation[];
 }
 
 export interface ChatSession {
@@ -23,6 +27,9 @@ export interface ChatSession {
   readonly messageCount: number;
   readonly totalTokens: number;
 }
+
+/** 后端首条消息自动改标题前，空白会话的默认标题（models/conversation.py 的 NEW_CONVERSATION_TITLE） */
+export const NEW_SESSION_TITLE = "新会话";
 
 const CJK_PATTERN = /[\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/;
 const LATIN_CHARS_PER_TOKEN = 4;

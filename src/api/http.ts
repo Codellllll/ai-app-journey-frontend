@@ -42,6 +42,8 @@ export interface ApiRequestOptions {
   /** 已登录用户的 JWT，会以 Authorization: Bearer 头发送 */
   readonly token?: string;
   readonly signal?: AbortSignal;
+  /** 默认 application/json；SSE 接口传 text/event-stream */
+  readonly accept?: string;
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -66,12 +68,13 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 /**
- * 统一的后端请求入口：自动拼 /api/v1 前缀、序列化 JSON、带 Bearer token，
- * 把 Problem Details 转成 ApiError，网络失败转成可读文案。
+ * 发请求拿原始 Response：自动拼 /api/v1 前缀、序列化 JSON、带 Bearer token；
+ * 非 2xx 把 Problem Details 转成 ApiError，网络失败转成可读文案，2xx 原样返回。
+ * SSE（流式）接口需要自己读 body，所以单独暴露出来。
  */
-export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { method = "GET", body, token, signal } = options;
-  const headers: Record<string, string> = { Accept: "application/json" };
+export async function apiFetch(path: string, options: ApiRequestOptions = {}): Promise<Response> {
+  const { method = "GET", body, token, signal, accept = "application/json" } = options;
+  const headers: Record<string, string> = { Accept: accept };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -97,6 +100,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (!response.ok) {
     throw await toApiError(response);
   }
+  return response;
+}
+
+/** JSON 接口的统一入口：apiFetch + 解析 body（204 返回 undefined） */
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const response = await apiFetch(path, options);
   if (response.status === 204) {
     return undefined as T;
   }

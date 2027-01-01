@@ -1,221 +1,267 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { countTokens, type ChatMessage, type ChatSession } from "@/api/chat-types";
-import {
-  appendUserMessage,
-  createSession,
-  listMessages,
-  listSessions,
-  streamAssistantReply,
-} from "@/api/mock-chat";
+import { ApiError } from "@/api/http";
+import type { ChatMessage, ChatSession } from "@/api/chat-types";
+import { countTokens } from "@/api/chat-types";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { useChatMessages } from "@/hooks/use-chat-messages";
+import { useChatSessions } from "@/hooks/use-chat-sessions";
+import { useChatStream } from "@/hooks/use-chat-stream";
 
-interface UseChatResult {
+export { MESSAGE_PAGE_SIZE } from "@/hooks/use-chat-messages";
+export { SESSION_PAGE_SIZE } from "@/hooks/use-chat-sessions";
+
+export interface UseChatResult {
   readonly sessions: ChatSession[];
+  readonly hasMoreSessions: boolean;
+  readonly isLoadingMoreSessions: boolean;
+  readonly isLoadingSessions: boolean;
   readonly activeSessionId: string | null;
   readonly activeSession: ChatSession | null;
   readonly messages: ChatMessage[];
+  readonly isLoading: boolean;
+  readonly hasOlder: boolean;
+  readonly isLoadingOlder: boolean;
   readonly streamingContent: string | null;
   readonly streamingTokens: number;
   readonly isStreaming: boolean;
-  readonly isLoading: boolean;
   readonly error: string | null;
   readonly selectSession: (sessionId: string) => void;
   readonly startNewSession: () => void;
+  readonly renameSession: (sessionId: string, title: string) => Promise<void>;
+  readonly deleteSession: (sessionId: string) => Promise<void>;
+  readonly loadMoreSessions: () => void;
+  readonly loadOlderMessages: () => void;
   readonly sendMessage: (content: string) => void;
   readonly stopStreaming: () => void;
 }
 
-function toMessage(caught: unknown, fallback: string): string {
-  return caught instanceof Error ? caught.message : fallback;
-}
-
+/**
+ * 问答页总控：会话列表（offset 分页） + 消息历史（游标分页） + SSE 流式问答。
+ * 细节拆在三个子 hook：useChatSessions / useChatMessages / useChatStream。
+ */
 export function useChat(): UseChatResult {
-  const [sessions, setSessions] = useState<ChatSession[]>([]);
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [streamingContent, setStreamingContent] = useState<string | null>(null);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user, logout } = useAuth();
+  const token = user?.token ?? "";
   const [error, setError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const loadTokenRef = useRef(0);
-  const creatingRef = useRef(false);
 
-  const loadMessages = useCallback(async (sessionId: string) => {
-    const token = loadTokenRef.current + 1;
-    loadTokenRef.current = token;
-    setIsLoading(true);
-    try {
-      const history = await listMessages(sessionId);
-      if (loadTokenRef.current === token) {
-        setMessages(history);
+  const handleFailure = useCallback(
+    (caught: unknown, fallback: string): string => {
+      if (caught instanceof ApiError) {
+        if (caught.status === 401) {
+          logout();
+          return "登录已过期，请重新登录";
+        }
+        return caught.message;
       }
-    } catch (caught) {
-      if (loadTokenRef.current === token) {
-        setError(toMessage(caught, "历史消息加载失败"));
-      }
-    } finally {
-      if (loadTokenRef.current === token) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
+      return caught instanceof Error ? caught.message : fallback;
+    },
+    [logout],
+  );
+
+  const sessions = useChatSessions({ token, onFailure: handleFailure, onError: setError });
+  const {
+    activeSessionId,
+    sessions: sessionList,
+    bootstrap: bootstrapSessions,
+    createSession,
+    deleteSession: deleteSessionRequest,
+    findBlankSession,
+    applyConversation,
+    refreshConversation,
+    loadMoreSessions,
+    renameSession,
+    setActiveSessionId,
+  } = sessions;
+
+  const history = useChatMessages({
+    token,
+    activeSessionId,
+    onFailure: handleFailure,
+    onError: setError,
+  });
+  const { appendMessage, loadLatest, loadOlder, reset: resetMessages } = history;
+
+  const stream = useChatStream(token);
+  const { send: sendStream, stop: stopStream, isStreaming, streamingContent } = stream;
 
   useEffect(() => {
+    if (!token) {
+      return;
+    }
     let cancelled = false;
-    const bootstrap = async () => {
+    const run = async () => {
       try {
-        const nextSessions = await listSessions();
-        if (cancelled) {
-          return;
-        }
-        setSessions(nextSessions);
-        const firstSession = nextSessions[0];
-        if (firstSession) {
-          setActiveSessionId(firstSession.id);
-          await loadMessages(firstSession.id);
-        } else {
-          setIsLoading(false);
+        const target = await bootstrapSessions();
+        if (!cancelled && target) {
+          await loadLatest(target.id);
         }
       } catch (caught) {
         if (!cancelled) {
-          setError(toMessage(caught, "会话加载失败"));
-          setIsLoading(false);
+          setError(handleFailure(caught, "会话加载失败"));
         }
       }
     };
-    void bootstrap();
+    void run();
     return () => {
       cancelled = true;
-      abortRef.current?.abort();
+      stopStream();
     };
-  }, [loadMessages]);
+  }, [token, bootstrapSessions, loadLatest, handleFailure, stopStream]);
 
-  const stopStreaming = useCallback(() => {
-    abortRef.current?.abort();
-  }, []);
+  const openSession = useCallback(
+    (sessionId: string) => {
+      stopStream();
+      setError(null);
+      setActiveSessionId(sessionId);
+      void loadLatest(sessionId);
+    },
+    [stopStream, setActiveSessionId, loadLatest],
+  );
 
   const selectSession = useCallback(
     (sessionId: string) => {
       if (sessionId === activeSessionId && !isStreaming) {
         return;
       }
-      stopStreaming();
-      setStreamingContent(null);
-      setIsStreaming(false);
-      setError(null);
-      setActiveSessionId(sessionId);
-      setMessages([]);
-      void loadMessages(sessionId);
+      openSession(sessionId);
     },
-    [activeSessionId, isStreaming, loadMessages, stopStreaming],
+    [activeSessionId, isStreaming, openSession],
   );
 
   const startNewSession = useCallback(async () => {
     const wasBusy = isStreaming || streamingContent !== null;
-    stopStreaming();
-    setStreamingContent(null);
-    setIsStreaming(false);
+    stopStream();
     setError(null);
-
-    // 已停留在空白会话时再点「新建会话」：留在当前会话，不再堆第二个空白会话
-    const activeIsBlank = sessions.some(
+    // 已停留在空白会话（0 条消息）：留在当前会话，不再堆第二个空白会话
+    const activeIsBlank = sessionList.some(
       (session) => session.id === activeSessionId && session.messageCount === 0,
     );
-    if (activeIsBlank && messages.length === 0 && !wasBusy) {
+    if (activeIsBlank && history.messages.length === 0 && !wasBusy) {
       return;
     }
-    // 列表里已有别的空白会话（历史残留或并发创建）：切过去复用，不再新建
-    const reusable = sessions.find(
-      (session) => session.id !== activeSessionId && session.messageCount === 0,
-    );
+    // 列表里已有别的空白会话：切过去复用
+    const reusable = findBlankSession(activeSessionId);
     if (reusable) {
-      loadTokenRef.current += 1;
-      setActiveSessionId(reusable.id);
-      setMessages([]);
-      setIsLoading(false);
+      openSession(reusable.id);
       return;
     }
-    // 连点/并发点击防护：同一时刻只发一次创建请求
-    if (creatingRef.current) {
-      return;
+    const created = await createSession();
+    if (created) {
+      resetMessages();
     }
-    creatingRef.current = true;
-    try {
-      const session = await createSession();
-      loadTokenRef.current += 1;
-      setSessions((prev) => [session, ...prev]);
-      setActiveSessionId(session.id);
-      setMessages([]);
-      setIsLoading(false);
-    } catch (caught) {
-      setError(toMessage(caught, "新建会话失败"));
-    } finally {
-      creatingRef.current = false;
-    }
-  }, [activeSessionId, isStreaming, messages.length, sessions, stopStreaming, streamingContent]);
+  }, [
+    activeSessionId,
+    createSession,
+    findBlankSession,
+    history.messages.length,
+    isStreaming,
+    openSession,
+    resetMessages,
+    sessionList,
+    stopStream,
+    streamingContent,
+  ]);
+
+  const deleteSession = useCallback(
+    async (sessionId: string) => {
+      const wasActive = activeSessionId === sessionId;
+      await deleteSessionRequest(sessionId);
+      if (!wasActive) {
+        return;
+      }
+      stopStream();
+      const fallback = sessionList.find((session) => session.id !== sessionId);
+      if (fallback) {
+        openSession(fallback.id);
+        return;
+      }
+      // 删掉最后一个会话：补建一条空白会话，避免界面停在无会话状态
+      const created = await createSession();
+      if (created) {
+        resetMessages();
+      } else {
+        setActiveSessionId(null);
+      }
+    },
+    [
+      activeSessionId,
+      createSession,
+      deleteSessionRequest,
+      openSession,
+      resetMessages,
+      sessionList,
+      setActiveSessionId,
+      stopStream,
+    ],
+  );
 
   const sendMessage = useCallback(
     async (rawContent: string) => {
       const content = rawContent.trim();
-      if (!content || !activeSessionId || isStreaming) {
-        return;
-      }
       const sessionId = activeSessionId;
-      setError(null);
-      try {
-        const userMessage = appendUserMessage(sessionId, content);
-        setMessages((prev) => [...prev, userMessage]);
-      } catch (caught) {
-        setError(toMessage(caught, "发送失败，请重新选择会话"));
+      if (!content || !sessionId || isStreaming) {
         return;
       }
-
-      setStreamingContent("");
-      setIsStreaming(true);
-      const controller = new AbortController();
-      abortRef.current = controller;
-      try {
-        const reply = await streamAssistantReply({
-          sessionId,
-          prompt: content,
-          signal: controller.signal,
-          onDelta: (delta) => setStreamingContent((prev) => `${prev ?? ""}${delta}`),
-        });
-        setMessages((prev) => [...prev, reply]);
-      } catch (caught) {
-        setError(toMessage(caught, "回复失败，请重试"));
-      } finally {
-        setStreamingContent(null);
-        setIsStreaming(false);
-        abortRef.current = null;
-        try {
-          setSessions(await listSessions());
-        } catch {
-          // 统计刷新失败不影响当前对话
-        }
-      }
+      setError(null);
+      await sendStream(sessionId, content, {
+        onUserMessage: appendMessage,
+        onAssistantMessage: appendMessage,
+        onAbortPartial: appendMessage,
+        onDone: (conversation, sid) => {
+          if (conversation) {
+            applyConversation(conversation);
+          } else {
+            void refreshConversation(sid);
+          }
+        },
+        onStreamError: (message, sid) => {
+          setError(message);
+          // 后端已把半截回答落库（无 usage），以服务端为准静默同步一次
+          void loadLatest(sid, true).then(() => refreshConversation(sid));
+        },
+        onRequestError: (caught) => setError(handleFailure(caught, "回复失败，请重试")),
+        onAborted: (sid) => {
+          void refreshConversation(sid);
+        },
+      });
     },
-    [activeSessionId, isStreaming],
+    [
+      activeSessionId,
+      applyConversation,
+      appendMessage,
+      handleFailure,
+      isStreaming,
+      loadLatest,
+      refreshConversation,
+      sendStream,
+    ],
   );
 
-  const activeSession = sessions.find((session) => session.id === activeSessionId) ?? null;
-
   return {
-    sessions,
+    sessions: sessionList,
+    hasMoreSessions: sessions.hasMoreSessions,
+    isLoadingMoreSessions: sessions.isLoadingMoreSessions,
+    isLoadingSessions: sessions.isLoadingSessions,
     activeSessionId,
-    activeSession,
-    messages,
+    activeSession: sessions.activeSession,
+    messages: history.messages,
+    isLoading: history.isLoading,
+    hasOlder: history.hasOlder,
+    isLoadingOlder: history.isLoadingOlder,
     streamingContent,
     streamingTokens: streamingContent ? countTokens(streamingContent) : 0,
     isStreaming,
-    isLoading,
     error,
     selectSession,
     startNewSession: () => void startNewSession(),
+    renameSession,
+    deleteSession,
+    loadMoreSessions: () => void loadMoreSessions(),
+    loadOlderMessages: loadOlder,
     sendMessage: (content: string) => void sendMessage(content),
-    stopStreaming,
+    stopStreaming: stopStream,
   };
 }

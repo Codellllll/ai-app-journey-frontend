@@ -1,10 +1,16 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "cn";
 
 import type { ChatSession } from "@/api/chat-types";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface SessionListProps {
   readonly sessions: ChatSession[];
@@ -12,6 +18,12 @@ interface SessionListProps {
   readonly onSelect: (sessionId: string) => void;
   readonly onCreate: () => void;
   readonly variant: "sidebar" | "chips";
+  /** 列表分页（后端 offset 分页，每页 20 条） */
+  readonly hasMore?: boolean;
+  readonly isLoadingMore?: boolean;
+  readonly onLoadMore?: () => void;
+  readonly onRename?: (session: ChatSession) => void;
+  readonly onDelete?: (session: ChatSession) => void;
 }
 
 export function SessionList({
@@ -20,6 +32,11 @@ export function SessionList({
   onSelect,
   onCreate,
   variant,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
+  onRename,
+  onDelete,
 }: SessionListProps) {
   if (variant === "chips") {
     return (
@@ -64,24 +81,57 @@ export function SessionList({
       </div>
       <nav aria-label="会话列表" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
         {sessions.map((session) => (
-          <button
-            key={session.id}
-            type="button"
-            onClick={() => onSelect(session.id)}
-            aria-current={session.id === activeSessionId ? "true" : undefined}
-            className={cn(
-              "flex flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors",
-              session.id === activeSessionId
-                ? "bg-secondary text-secondary-foreground"
-                : "text-foreground hover:bg-muted",
-            )}
-          >
-            <span className="truncate text-sm">{session.title}</span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {session.messageCount} 条消息 · {session.totalTokens} tokens
-            </span>
-          </button>
+          <div key={session.id} className="group flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => onSelect(session.id)}
+              aria-current={session.id === activeSessionId ? "true" : undefined}
+              className={cn(
+                "flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors",
+                session.id === activeSessionId
+                  ? "bg-secondary text-secondary-foreground"
+                  : "text-foreground hover:bg-muted",
+              )}
+            >
+              <span className="truncate text-sm">{session.title}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {session.messageCount} 条消息 · {session.totalTokens} tokens
+              </span>
+            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`会话操作：${session.title}`}
+                  className="shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100 data-[state=open]:opacity-100"
+                >
+                  <MoreHorizontal aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-32">
+                <DropdownMenuItem onSelect={() => onRename?.(session)}>重命名</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={() => onDelete?.(session)}>
+                  删除
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         ))}
+        {hasMore && onLoadMore ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-1 text-muted-foreground"
+            disabled={isLoadingMore}
+            onClick={onLoadMore}
+          >
+            {isLoadingMore ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {isLoadingMore ? "加载中…" : "加载更多会话"}
+          </Button>
+        ) : null}
       </nav>
     </div>
   );

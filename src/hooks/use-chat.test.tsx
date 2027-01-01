@@ -1,69 +1,419 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type * as ChatApi from "@/api/chat";
+import type { ApiConversation, ApiMessage, ApiMessageList } from "@/api/chat";
+import { ApiError } from "@/api/http";
+import { AuthProvider } from "@/components/providers/AuthProvider";
+import { AUTH_STORAGE_KEY } from "@/lib/auth";
 
 import { useChat } from "./use-chat";
 
-type ChatResult = { readonly current: ReturnType<typeof useChat> };
+vi.mock("@/api/auth", () => ({
+  loginRequest: vi.fn(),
+  registerRequest: vi.fn(),
+  meRequest: vi.fn(),
+}));
 
-async function waitIdle(result: ChatResult) {
+vi.mock("@/api/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof ChatApi>();
+  return {
+    ...actual,
+    listConversations: vi.fn(),
+    createConversation: vi.fn(),
+    getConversation: vi.fn(),
+    renameConversation: vi.fn(),
+    deleteConversation: vi.fn(),
+    listMessages: vi.fn(),
+    getUsage: vi.fn(),
+    streamChat: vi.fn(),
+  };
+});
+
+import { meRequest } from "@/api/auth";
+import {
+  createConversation,
+  deleteConversation,
+  getConversation,
+  listConversations,
+  listMessages,
+  renameConversation,
+  streamChat,
+} from "@/api/chat";
+
+const API_USER = { id: "u-1", username: "kefu", displayName: "客服小美", role: "agent" };
+const STORED_USER = { ...API_USER, token: "jwt-token" };
+const T0 = "2027-01-01T00:00:00Z";
+
+function conversation(id: string, overrides: Partial<ApiConversation> = {}): ApiConversation {
+  return {
+    id,
+    title: `会话 ${id}`,
+    messageCount: 2,
+    totalTokens: 100,
+    createdAt: T0,
+    updatedAt: T0,
+    ...overrides,
+  };
+}
+
+function message(id: string, role: "user" | "assistant", content: string): ApiMessage {
+  return {
+    id,
+    conversationId: "c1",
+    role,
+    content,
+    citations: [],
+    usage: null,
+    createdAt: T0,
+  };
+}
+
+/** 模拟后端的游标分页：取 all 中 before 之前的 limit 条，按时间升序返回 */
+function mockMessages(all: ApiMessage[]) {
+  vi.mocked(listMessages).mockImplementation(async (_token, _cid, params = {}) => {
+    const limit = params.limit ?? 50;
+    const end = params.before ? all.findIndex((m) => m.id === params.before) : all.length;
+    const safeEnd = end === -1 ? 0 : end;
+    const start = Math.max(0, safeEnd - limit);
+    const items = all.slice(start, safeEnd);
+    return {
+      items,
+      hasMore: start > 0,
+      nextBefore: start > 0 ? (items[0]?.id ?? null) : null,
+    };
+  });
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <AuthProvider>{children}</AuthProvider>;
+}
+
+async function waitReady(result: { readonly current: ReturnType<typeof useChat> }) {
   await waitFor(() => {
+    expect(result.current.isLoadingSessions).toBe(false);
     expect(result.current.isLoading).toBe(false);
   });
 }
 
-function blankSessions(result: ChatResult) {
-  return result.current.sessions.filter((session) => session.messageCount === 0);
-}
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(STORED_USER));
+  vi.clearAllMocks();
+  vi.mocked(meRequest).mockResolvedValue(API_USER);
+  vi.mocked(getConversation).mockImplementation(async (_token, id) =>
+    conversation(id, { messageCount: 2 }),
+  );
+  vi.mocked(createConversation).mockResolvedValue(conversation("c-new", { messageCount: 0 }));
+  vi.mocked(deleteConversation).mockResolvedValue(undefined);
+  vi.mocked(listMessages).mockResolvedValue({ items: [], hasMore: false, nextBefore: null });
+});
 
-describe("useChat 新建会话", () => {
-  it("should reuse the blank session instead of adding another one", async () => {
-    const { result } = renderHook(() => useChat());
-    await waitIdle(result);
-    const initialCount = result.current.sessions.length;
+describe("useChat 初始化与分页", () => {
+  it("should open the blank session and load only its latest message page", async () => {
+    const c1 = conversation("c1");
+    const blank = conversation("c-blank", { title: "新会话", messageCount: 0, totalTokens: 0 });
+    vi.mocked(listConversations).mockResolvedValue({ items: [c1, blank], total: 2 });
+    vi.mocked(listMessages).mockResolvedValue({
+      items: [message("m2", "assistant", "旧回答")],
+      hasMore: true,
+      nextBefore: "m2",
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    expect(result.current.activeSessionId).toBe("c-blank");
+    expect(listMessages).toHaveBeenCalledWith("jwt-token", "c-blank", { limit: 30 });
+    expect(result.current.hasOlder).toBe(true);
+    expect(createConversation).not.toHaveBeenCalled();
+  });
+
+  it("should create a blank session when the account has no conversations yet", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [], total: 0 });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    expect(createConversation).toHaveBeenCalledWith("jwt-token");
+    expect(result.current.activeSessionId).toBe("c-new");
+  });
+
+  it("should load older messages by cursor and merge them to the front", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
+    const all = Array.from({ length: 45 }, (_, index) =>
+      message(`m${index + 1}`, index % 2 === 0 ? "user" : "assistant", `消息 ${index + 1}`),
+    );
+    mockMessages(all);
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+    expect(result.current.messages).toHaveLength(30);
+    expect(result.current.messages[0]?.id).toBe("m16");
+    expect(result.current.hasOlder).toBe(true);
 
     await act(async () => {
-      result.current.startNewSession();
+      result.current.loadOlderMessages();
     });
     await waitFor(() => {
-      expect(result.current.sessions.length).toBe(initialCount + 1);
+      expect(result.current.messages).toHaveLength(45);
     });
-    const blankId = result.current.activeSessionId;
+
+    expect(listMessages).toHaveBeenLastCalledWith("jwt-token", "c1", {
+      limit: 30,
+      before: "m16",
+      signal: expect.any(AbortSignal),
+    });
+    expect(result.current.messages[0]?.id).toBe("m1");
+    expect(result.current.messages[44]?.id).toBe("m45");
+    expect(result.current.hasOlder).toBe(false);
+  });
+
+  it("should drop an older-page response that arrives after switching sessions", async () => {
+    vi.mocked(listConversations).mockResolvedValue({
+      items: [conversation("c1"), conversation("c2")],
+      total: 2,
+    });
+    let resolveOlder: ((page: ApiMessageList) => void) | undefined;
+    vi.mocked(listMessages).mockImplementation((_token, cid, params = {}) => {
+      if (cid === "c1" && params.before) {
+        return new Promise<ApiMessageList>((resolve) => {
+          resolveOlder = resolve;
+        });
+      }
+      if (cid === "c1") {
+        return Promise.resolve({
+          items: [message("m2", "assistant", "c1 最新")],
+          hasMore: true,
+          nextBefore: "m2",
+        });
+      }
+      return Promise.resolve({
+        items: [{ ...message("x1", "user", "c2 消息"), conversationId: "c2" }],
+        hasMore: false,
+        nextBefore: null,
+      });
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    act(() => {
+      result.current.loadOlderMessages();
+    });
+    await waitFor(() => {
+      expect(resolveOlder).toBeDefined();
+    });
+
+    act(() => {
+      result.current.selectSession("c2");
+    });
+    await waitReady(result);
 
     await act(async () => {
-      result.current.startNewSession();
-    });
-    await act(async () => {
+      resolveOlder?.({
+        items: [message("m1", "user", "c1 更早")],
+        hasMore: false,
+        nextBefore: null,
+      });
       await Promise.resolve();
     });
 
-    expect(result.current.sessions.length).toBe(initialCount + 1);
-    expect(result.current.activeSessionId).toBe(blankId);
+    expect(result.current.activeSessionId).toBe("c2");
+    expect(result.current.messages.map((item) => item.id)).toEqual(["x1"]);
   });
 
-  it("should keep a single blank session when new-session is clicked twice in a row", async () => {
-    const { result } = renderHook(() => useChat());
-    await waitIdle(result);
-    const historySession = result.current.sessions.find((session) => session.messageCount > 0);
-    expect(historySession).toBeDefined();
-    if (!historySession) {
-      return;
-    }
-    await act(async () => {
-      result.current.selectSession(historySession.id);
-    });
-    await waitIdle(result);
+  it("should load the next page of sessions with offset pagination", async () => {
+    const firstPage = Array.from({ length: 20 }, (_, index) => conversation(`c${index + 1}`));
+    vi.mocked(listConversations)
+      .mockResolvedValueOnce({ items: firstPage, total: 23 })
+      .mockResolvedValueOnce({
+        items: [conversation("c21"), conversation("c22"), conversation("c23")],
+        total: 23,
+      });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+    expect(result.current.hasMoreSessions).toBe(true);
 
     await act(async () => {
-      result.current.startNewSession();
-      result.current.startNewSession();
+      result.current.loadMoreSessions();
     });
     await waitFor(() => {
-      expect(result.current.activeSession?.messageCount).toBe(0);
-    });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(result.current.sessions).toHaveLength(23);
     });
 
-    expect(blankSessions(result)).toHaveLength(1);
+    expect(listConversations).toHaveBeenLastCalledWith("jwt-token", { limit: 20, offset: 20 });
+    expect(result.current.hasMoreSessions).toBe(false);
+  });
+});
+
+describe("useChat 流式问答", () => {
+  it("should append user message, stream deltas, then apply the done payload", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
+    vi.mocked(listMessages).mockResolvedValue({ items: [], hasMore: false, nextBefore: null });
+    vi.mocked(streamChat).mockImplementation(async (_token, _body, handlers) => {
+      handlers.onUserMessage?.({
+        ...message("u1", "user", "账号被封怎么申诉？"),
+        conversationId: "c1",
+      });
+      handlers.onDelta?.("先确认");
+      handlers.onDelta?.("封禁原因");
+      handlers.onDone?.({
+        message: {
+          ...message("a1", "assistant", "先确认封禁原因"),
+          usage: { promptTokens: 9, completionTokens: 6, totalTokens: 15 },
+        },
+        conversation: conversation("c1", {
+          title: "账号被封怎么申诉？",
+          messageCount: 2,
+          totalTokens: 115,
+          updatedAt: "2027-01-02T00:00:00Z",
+        }),
+      });
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    await act(async () => {
+      result.current.sendMessage("账号被封怎么申诉？");
+    });
+
+    await waitFor(() => {
+      expect(result.current.isStreaming).toBe(false);
+      expect(result.current.messages).toHaveLength(2);
+    });
+    expect(result.current.messages.map((item) => item.id)).toEqual(["u1", "a1"]);
+    expect(result.current.messages[1]?.usage?.totalTokens).toBe(15);
+    expect(result.current.streamingContent).toBeNull();
+    expect(result.current.activeSession?.title).toBe("账号被封怎么申诉？");
+    expect(result.current.activeSession?.totalTokens).toBe(115);
+  });
+
+  it("should keep the partial answer locally when the user stops streaming", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
+    vi.mocked(listMessages).mockResolvedValue({ items: [], hasMore: false, nextBefore: null });
+    vi.mocked(streamChat).mockImplementation(
+      (_token, _body, handlers, signal) =>
+        new Promise<void>((_resolve, reject) => {
+          handlers.onDelta?.("已经生成的一半");
+          signal?.addEventListener("abort", () => {
+            reject(new DOMException("The operation was aborted.", "AbortError"));
+          });
+        }),
+    );
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    act(() => {
+      result.current.sendMessage("讲讲找回流程");
+    });
+    await waitFor(() => {
+      expect(result.current.streamingContent).toBe("已经生成的一半");
+    });
+
+    act(() => {
+      result.current.stopStreaming();
+    });
+    await waitFor(() => {
+      expect(result.current.isStreaming).toBe(false);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.messages.at(-1)?.content).toBe("已经生成的一半");
+  });
+
+  it("should surface an SSE error and sync the persisted partial message from the server", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
+    vi.mocked(listMessages)
+      .mockResolvedValueOnce({ items: [], hasMore: false, nextBefore: null })
+      .mockResolvedValueOnce({
+        items: [message("u1", "user", "你好"), message("a1", "assistant", "半截回答")],
+        hasMore: false,
+        nextBefore: null,
+      });
+    vi.mocked(streamChat).mockImplementation(async (_token, _body, handlers) => {
+      handlers.onUserMessage?.(message("u1", "user", "你好"));
+      handlers.onDelta?.("半截回答");
+      handlers.onError?.({ code: "llm_error", message: "上游模型限流，请稍后重试" });
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    await act(async () => {
+      result.current.sendMessage("你好");
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBe("上游模型限流，请稍后重试");
+      expect(result.current.messages.map((item) => item.id)).toEqual(["u1", "a1"]);
+    });
+  });
+
+  it("should show a 404 error when the active conversation was deleted on the server", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
+    vi.mocked(listMessages).mockResolvedValue({ items: [], hasMore: false, nextBefore: null });
+    vi.mocked(streamChat).mockRejectedValue(new ApiError(404, "会话不存在：c1"));
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    await act(async () => {
+      result.current.sendMessage("还在吗");
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBe("会话不存在：c1");
+    });
+  });
+});
+
+describe("useChat 会话管理", () => {
+  it("should not create another blank session when clicking new session on a blank one", async () => {
+    vi.mocked(listConversations).mockResolvedValue({
+      items: [conversation("c1"), conversation("c-blank", { messageCount: 0 })],
+      total: 2,
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+    expect(result.current.activeSessionId).toBe("c-blank");
+
+    await act(async () => {
+      result.current.startNewSession();
+      result.current.startNewSession();
+    });
+
+    expect(createConversation).not.toHaveBeenCalled();
+  });
+
+  it("should rename a session and delete the active one with fallback to the next", async () => {
+    vi.mocked(listConversations).mockResolvedValue({
+      items: [conversation("c1"), conversation("c2")],
+      total: 2,
+    });
+    vi.mocked(renameConversation).mockResolvedValue(conversation("c1", { title: "被改名了" }));
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+    expect(result.current.activeSessionId).toBe("c1");
+
+    await act(async () => {
+      await result.current.renameSession("c1", "  被改名了  ");
+    });
+    expect(renameConversation).toHaveBeenCalledWith("jwt-token", "c1", "被改名了");
+    expect(result.current.sessions.find((s) => s.id === "c1")?.title).toBe("被改名了");
+
+    await act(async () => {
+      await result.current.deleteSession("c1");
+    });
+    await waitReady(result);
+    expect(deleteConversation).toHaveBeenCalledWith("jwt-token", "c1");
+    expect(result.current.sessions.map((s) => s.id)).toEqual(["c2"]);
+    expect(result.current.activeSessionId).toBe("c2");
   });
 });

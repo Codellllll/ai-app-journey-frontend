@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { MessageSquareText } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Loader2, MessageSquareText } from "lucide-react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 
 import type { ChatMessage } from "@/api/chat-types";
@@ -22,6 +22,8 @@ const QUICK_PROMPTS = [
 ] as const;
 
 const STREAMING_MESSAGE_ID = "streaming";
+/** 滚动到距顶部多少像素内就请求更早一页（对应后端游标分页的 before） */
+const LOAD_OLDER_THRESHOLD_PX = 48;
 
 interface OwnMessageScrollSyncProps {
   readonly ownMessageId: string | null;
@@ -46,12 +48,88 @@ function OwnMessageScrollSync({ ownMessageId }: OwnMessageScrollSyncProps) {
   return null;
 }
 
+interface OlderMessagesControllerProps {
+  readonly messages: ChatMessage[];
+  readonly hasOlder: boolean;
+  readonly isLoadingOlder: boolean;
+  readonly onLoadOlder: () => void;
+}
+
+/**
+ * 消息列表顶部滚动加载（游标分页）与滚动锚定：
+ * - 滚到距顶 LOAD_OLDER_THRESHOLD_PX 内且还有更早消息时触发 onLoadOlder；
+ * - 更早一页拼到最前面后，用「新增高度」补偿 scrollTop，让视口停在原来那条消息上。
+ * 流式回答在数组尾部追加，不影响这里（首条 id 不变就不补偿）。
+ */
+function OlderMessagesController({
+  messages,
+  hasOlder,
+  isLoadingOlder,
+  onLoadOlder,
+}: OlderMessagesControllerProps) {
+  const { scrollRef } = useStickToBottomContext();
+  const liveRef = useRef({ hasOlder, isLoadingOlder, onLoadOlder });
+  const anchorRef = useRef<{ height: number; top: number } | null>(null);
+  const prevRef = useRef({ count: messages.length, firstId: messages[0]?.id ?? null });
+  // 切会话后先由 use-stick-to-bottom 把视口滚到底部（scrollTop 从 0 开始涨），
+  // 这期间不能把「scrollTop 很小」当成用户上滚到顶，否则会一进来就把更早的页全拉完。
+  const armedRef = useRef(false);
+
+  useEffect(() => {
+    liveRef.current = { hasOlder, isLoadingOlder, onLoadOlder };
+  }, [hasOlder, isLoadingOlder, onLoadOlder]);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) {
+      return;
+    }
+    const handleScroll = () => {
+      if (!armedRef.current) {
+        if (scroller.scrollTop > LOAD_OLDER_THRESHOLD_PX) {
+          armedRef.current = true;
+        }
+        return;
+      }
+      const live = liveRef.current;
+      if (!live.hasOlder || live.isLoadingOlder) {
+        return;
+      }
+      if (scroller.scrollTop <= LOAD_OLDER_THRESHOLD_PX) {
+        anchorRef.current = { height: scroller.scrollHeight, top: scroller.scrollTop };
+        live.onLoadOlder();
+      }
+    };
+    scroller.addEventListener("scroll", handleScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", handleScroll);
+  }, [scrollRef]);
+
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const prev = prevRef.current;
+    const nextFirstId = messages[0]?.id ?? null;
+    const anchor = anchorRef.current;
+    const prepended = prev.firstId !== null && nextFirstId !== null && nextFirstId !== prev.firstId;
+    if (scroller && anchor && prepended && messages.length > prev.count) {
+      scroller.scrollTop = scroller.scrollHeight - anchor.height + anchor.top;
+      anchorRef.current = null;
+    }
+    prevRef.current = { count: messages.length, firstId: nextFirstId };
+  }, [messages, scrollRef]);
+
+  return null;
+}
+
 interface MessageListProps {
   readonly messages: ChatMessage[];
   readonly streamingContent: string | null;
   readonly isLoading: boolean;
   readonly canAsk: boolean;
   readonly onQuickAsk: (prompt: string) => void;
+  /** 还有更早的历史消息（后端游标分页 hasMore） */
+  readonly hasOlder: boolean;
+  readonly isLoadingOlder: boolean;
+  readonly onLoadOlder: () => void;
 }
 
 export function MessageList({
@@ -60,6 +138,9 @@ export function MessageList({
   isLoading,
   canAsk,
   onQuickAsk,
+  hasOlder,
+  isLoadingOlder,
+  onLoadOlder,
 }: MessageListProps) {
   const lastMessage = messages[messages.length - 1];
   const ownMessageId = lastMessage?.role === "user" ? lastMessage.id : null;
@@ -68,6 +149,12 @@ export function MessageList({
   return (
     <Conversation className="min-h-0">
       <OwnMessageScrollSync ownMessageId={ownMessageId} />
+      <OlderMessagesController
+        messages={messages}
+        hasOlder={hasOlder}
+        isLoadingOlder={isLoadingOlder}
+        onLoadOlder={onLoadOlder}
+      />
       {/* scroll-fade-y 是 shadcn 自带工具类：CSS 滚动驱动动画，视口上下还有内容时对应边缘渐隐 */}
       <ConversationContent
         className="gap-6 px-4 py-4 sm:px-6"
@@ -111,6 +198,18 @@ export function MessageList({
 
         {!isLoading && !isEmpty ? (
           <div className="flex flex-col gap-6">
+            {hasOlder ? (
+              <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                {isLoadingOlder ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    正在加载更早的消息…
+                  </>
+                ) : (
+                  "上滑加载更早的消息"
+                )}
+              </p>
+            ) : null}
             {messages.map((message) => (
               <MessageItem key={message.id} message={message} />
             ))}
