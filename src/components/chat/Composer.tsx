@@ -33,7 +33,7 @@ export function Composer({
   };
 
   return (
-    <div className="border-t border-border bg-card px-4 py-3 sm:px-6">
+    <div className="border-border bg-card px-4 py-3 sm:px-6">
       <PromptInput onSubmit={handleSubmit} className="rounded-xl">
         <PromptInputBody>
           <PromptInputTextarea

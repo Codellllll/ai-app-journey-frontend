@@ -1,22 +1,21 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, LogIn } from "lucide-react";
 
-import { useAuth } from "@/components/providers/AuthProvider";
+import { LoginForm } from "@/components/auth/LoginForm";
+import { RegisterForm } from "@/components/auth/RegisterForm";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { DEMO_PASSWORD, validateLoginInput } from "@/lib/auth";
+import { DEMO_PASSWORD, DEMO_USERNAME } from "@/lib/auth";
+
+type AuthMode = "login" | "register";
 
 interface LoginDialogProps {
   open: boolean;
@@ -27,94 +26,42 @@ interface LoginDialogProps {
 
 export function LoginDialog({ open, onOpenChange, redirectTo = "/chat" }: LoginDialogProps) {
   const router = useRouter();
-  const { login } = useAuth();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [mode, setMode] = useState<AuthMode>("login");
+  const isLogin = mode === "login";
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const validationError = validateLoginInput({ username, password });
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      await login({ username, password });
-      onOpenChange(false);
-      router.push(redirectTo);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "登录失败，请重试");
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleSuccess = () => {
+    onOpenChange(false);
+    setMode("login");
+    router.push(redirectTo);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-sans text-lg">登录客服工作台</DialogTitle>
+          <DialogTitle className="font-sans text-lg">
+            {isLogin ? "登录客服工作台" : "注册新账号"}
+          </DialogTitle>
           <DialogDescription>
-            演示环境：任意用户名 + 6 位以上密码即可登录（如 kefu / {DEMO_PASSWORD}），暂不对接后端。
+            {isLogin
+              ? `使用后端账号登录（演示账号 ${DEMO_USERNAME} / ${DEMO_PASSWORD}，由后端 seed 脚本创建）。`
+              : "用户名 2–32 位（字母、数字、_ . -），密码 6–72 位；注册成功后会自动登录。"}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="login-username">用户名</Label>
-            <Input
-              id="login-username"
-              name="username"
-              autoComplete="username"
-              placeholder="kefu"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              disabled={isSubmitting}
-              aria-invalid={error ? true : undefined}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="login-password">密码</Label>
-            <Input
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder={DEMO_PASSWORD}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={isSubmitting}
-              aria-invalid={error ? true : undefined}
-            />
-          </div>
-          {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
-          <DialogFooter className="mt-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <Loader2 className="animate-spin" aria-hidden="true" />
-              ) : (
-                <LogIn aria-hidden="true" />
-              )}
-              {isSubmitting ? "登录中…" : "登录"}
-            </Button>
-          </DialogFooter>
-        </form>
+        {isLogin ? (
+          <LoginForm onSuccess={handleSuccess} onCancel={() => onOpenChange(false)} />
+        ) : (
+          <RegisterForm onSuccess={handleSuccess} onCancel={() => onOpenChange(false)} />
+        )}
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="self-center"
+          onClick={() => setMode(isLogin ? "register" : "login")}
+        >
+          {isLogin ? "没有账号？去注册" : "已有账号？去登录"}
+        </Button>
       </DialogContent>
     </Dialog>
   );

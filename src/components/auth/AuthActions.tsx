@@ -7,6 +7,7 @@ import { BookOpen, LogIn, LogOut, MessageSquareText } from "lucide-react";
 
 import { LoginDialog } from "@/components/auth/LoginDialog";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { roleLabel } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -53,7 +54,7 @@ export function AuthActions() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuLabel className="text-muted-foreground">
-          {user.role} · {user.username}
+          {roleLabel(user.role)} · {user.username}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
