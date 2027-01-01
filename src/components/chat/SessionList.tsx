@@ -120,7 +120,7 @@ export function SessionList({
                       size="icon-xs"
                       aria-label={`会话操作：${session.title}`}
                       className={cn(
-                        "absolute top-1.5 right-1.5 text-muted-foreground transition-opacity",
+                        "absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground transition-opacity",
                         isActive
                           ? "opacity-70 hover:opacity-100"
                           : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
