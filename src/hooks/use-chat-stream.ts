@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { streamChat, toChatMessage, type ApiConversation } from "@/api/chat";
 import type { ChatMessage } from "@/api/chat-types";
+import type { ViewerRole } from "@/lib/viewer-role";
 
 export interface ChatStreamCallbacks {
   readonly onUserMessage: (message: ChatMessage) => void;
@@ -25,6 +26,7 @@ export interface ChatStreamController {
   readonly send: (
     sessionId: string,
     content: string,
+    viewerRole: ViewerRole,
     callbacks: ChatStreamCallbacks,
   ) => Promise<void>;
   readonly stop: () => void;
@@ -48,7 +50,12 @@ export function useChatStream(token: string): ChatStreamController {
   }, []);
 
   const send = useCallback(
-    async (sessionId: string, content: string, callbacks: ChatStreamCallbacks) => {
+    async (
+      sessionId: string,
+      content: string,
+      viewerRole: ViewerRole,
+      callbacks: ChatStreamCallbacks,
+    ) => {
       const controller = new AbortController();
       abortRef.current = controller;
       setIsStreaming(true);
@@ -60,7 +67,7 @@ export function useChatStream(token: string): ChatStreamController {
       try {
         await streamChat(
           token,
-          { conversationId: sessionId, content },
+          { conversationId: sessionId, content, viewerRole },
           {
             onUserMessage: (message) => callbacks.onUserMessage(toChatMessage(message)),
             onDelta: (delta) => {

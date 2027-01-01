@@ -1,6 +1,8 @@
 import { apiFetch, apiRequest } from "./http";
 import { readSseEvents } from "./sse";
 import type { ChatMessage, ChatRole, ChatSession, TokenUsage } from "./chat-types";
+import type { ViewerRole } from "@/lib/viewer-role";
+import { normalizeViewerRole } from "@/lib/viewer-role";
 
 /** GET /api/v1/conversations 的单项与后端 ConversationRead 一致（camelCase） */
 export interface ApiConversation {
@@ -10,6 +12,8 @@ export interface ApiConversation {
   readonly totalTokens: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** 咨询视角（F-18）：后端老版本不返回时缺省，前端按 unspecified 处理 */
+  readonly viewerRole?: string | null;
 }
 
 export interface ApiConversationList {
@@ -123,13 +127,19 @@ export async function listConversations(
   );
 }
 
-/** POST /api/v1/conversations —— 不传标题则用后端默认「新会话」 */
-export async function createConversation(token: string, title?: string): Promise<ApiConversation> {
-  const trimmed = title?.trim();
+/** POST /api/v1/conversations —— 不传标题则用后端默认「新会话」；可带会话级视角 viewerRole */
+export async function createConversation(
+  token: string,
+  options: { title?: string; viewerRole?: ViewerRole } = {},
+): Promise<ApiConversation> {
+  const trimmed = options.title?.trim();
   return apiRequest<ApiConversation>("/conversations", {
     method: "POST",
     token,
-    body: trimmed ? { title: trimmed } : {},
+    body: {
+      ...(trimmed ? { title: trimmed } : {}),
+      ...(options.viewerRole ? { viewerRole: options.viewerRole } : {}),
+    },
   });
 }
 
@@ -152,6 +162,23 @@ export async function renameConversation(
     method: "PATCH",
     token,
     body: { title },
+  });
+}
+
+/**
+ * PATCH /api/v1/conversations/{id} —— 切换会话级咨询视角（F-18 买家 / 卖家 / 未指定）。
+ * 后端 PATCH 目前要求 title，所以带上原标题一起提交。
+ */
+export async function updateConversationViewerRole(
+  token: string,
+  conversationId: string,
+  title: string,
+  viewerRole: ViewerRole,
+): Promise<ApiConversation> {
+  return apiRequest<ApiConversation>(`/conversations/${encodeURIComponent(conversationId)}`, {
+    method: "PATCH",
+    token,
+    body: { title, viewerRole },
   });
 }
 
@@ -204,7 +231,7 @@ export async function getUsage(
  */
 export async function streamChat(
   token: string,
-  body: { conversationId: string; content: string },
+  body: { conversationId: string; content: string; viewerRole?: ViewerRole },
   handlers: ChatStreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -272,5 +299,6 @@ export function toChatSession(conversation: ApiConversation): ChatSession {
     updatedAt: conversation.updatedAt,
     messageCount: conversation.messageCount,
     totalTokens: conversation.totalTokens,
+    viewerRole: normalizeViewerRole(conversation.viewerRole),
   };
 }

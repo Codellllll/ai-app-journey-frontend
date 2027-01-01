@@ -21,6 +21,7 @@ function session(id: string, updatedAt: string): ChatSession {
     updatedAt,
     messageCount: 0,
     totalTokens: 0,
+    viewerRole: "unspecified",
   };
 }
 

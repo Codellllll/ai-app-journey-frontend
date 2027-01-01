@@ -10,6 +10,7 @@ import { MessageList } from "@/components/chat/MessageList";
 import { RenameSessionDialog } from "@/components/chat/RenameSessionDialog";
 import { SessionList } from "@/components/chat/SessionList";
 import { UsageDialog } from "@/components/chat/UsageDialog";
+import { ViewerRoleSelect } from "@/components/chat/ViewerRoleSelect";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { useChat } from "@/hooks/use-chat";
@@ -57,7 +58,12 @@ export function ChatPanel() {
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <p className="text-xs text-muted-foreground tabular-nums">
+              <ViewerRoleSelect
+                value={chat.viewerRole}
+                onChange={chat.setViewerRole}
+                disabled={chat.isLoadingSessions}
+              />
+              <p className="hidden text-xs text-muted-foreground tabular-nums sm:inline">
                 会话累计 {chat.activeSession?.totalTokens ?? 0} tokens
               </p>
               <Button

@@ -12,6 +12,7 @@ import {
   type ApiConversation,
 } from "@/api/chat";
 import type { ChatSession } from "@/api/chat-types";
+import type { ViewerRole } from "@/lib/viewer-role";
 import { appendUniqueSessions, upsertSession } from "@/lib/chat-state";
 
 export const SESSION_PAGE_SIZE = 20;
@@ -36,7 +37,7 @@ export interface ChatSessionsController {
   readonly bootstrap: () => Promise<ChatSession | null>;
   readonly loadMoreSessions: () => Promise<void>;
   /** 在服务端新建会话并放到列表最前（草稿态发第一条消息时调用）；并发只创建一次 */
-  readonly createSession: () => Promise<ChatSession | null>;
+  readonly createSession: (viewerRole?: ViewerRole) => Promise<ChatSession | null>;
   readonly renameSession: (sessionId: string, title: string) => Promise<void>;
   readonly deleteSession: (sessionId: string) => Promise<void>;
   /** 用服务端返回的最新会话覆盖本地（流式 done 事件里带的 conversation） */
@@ -117,27 +118,32 @@ export function useChatSessions({
     onFailure,
   ]);
 
-  const createSession = useCallback(async (): Promise<ChatSession | null> => {
-    if (creatingRef.current) {
-      return null;
-    }
-    creatingRef.current = true;
-    try {
-      const created = toChatSession(await createConversation(token));
-      if (!mountedRef.current) {
+  const createSession = useCallback(
+    async (viewerRole?: ViewerRole): Promise<ChatSession | null> => {
+      if (creatingRef.current) {
         return null;
       }
-      setSessions((prev) => upsertSession(prev, created));
-      setSessionsTotal((prev) => prev + 1);
-      setActiveSessionId(created.id);
-      return created;
-    } catch (caught) {
-      onError(onFailure(caught, "新建会话失败"));
-      return null;
-    } finally {
-      creatingRef.current = false;
-    }
-  }, [token, onError, onFailure]);
+      creatingRef.current = true;
+      try {
+        const created = toChatSession(
+          await createConversation(token, { ...(viewerRole ? { viewerRole } : {}) }),
+        );
+        if (!mountedRef.current) {
+          return null;
+        }
+        setSessions((prev) => upsertSession(prev, created));
+        setSessionsTotal((prev) => prev + 1);
+        setActiveSessionId(created.id);
+        return created;
+      } catch (caught) {
+        onError(onFailure(caught, "新建会话失败"));
+        return null;
+      } finally {
+        creatingRef.current = false;
+      }
+    },
+    [token, onError, onFailure],
+  );
 
   const renameSession = useCallback(
     async (sessionId: string, rawTitle: string) => {

@@ -28,6 +28,7 @@ vi.mock("@/api/chat", async (importOriginal) => {
     listMessages: vi.fn(),
     getUsage: vi.fn(),
     streamChat: vi.fn(),
+    updateConversationViewerRole: vi.fn(),
   };
 });
 
@@ -40,6 +41,7 @@ import {
   listMessages,
   renameConversation,
   streamChat,
+  updateConversationViewerRole,
 } from "@/api/chat";
 
 const API_USER = { id: "u-1", username: "kefu", displayName: "客服小美", role: "agent" };
@@ -107,6 +109,9 @@ beforeEach(() => {
   );
   vi.mocked(createConversation).mockResolvedValue(conversation("c-new", { messageCount: 0 }));
   vi.mocked(deleteConversation).mockResolvedValue(undefined);
+  vi.mocked(updateConversationViewerRole).mockImplementation(
+    async (_token, id, _title, viewerRole) => conversation(id, { viewerRole }),
+  );
   vi.mocked(listMessages).mockResolvedValue({ items: [], hasMore: false, nextBefore: null });
 });
 
@@ -319,10 +324,12 @@ describe("useChat 流式问答", () => {
       expect(result.current.messages).toHaveLength(2);
     });
 
-    expect(createConversation).toHaveBeenCalledWith("jwt-token");
+    expect(createConversation).toHaveBeenCalledWith("jwt-token", {
+      viewerRole: "unspecified",
+    });
     expect(streamChat).toHaveBeenCalledWith(
       "jwt-token",
-      { conversationId: "c-new", content: "你好" },
+      { conversationId: "c-new", content: "你好", viewerRole: "unspecified" },
       expect.anything(),
       expect.anything(),
     );
@@ -465,5 +472,116 @@ describe("useChat 会话管理", () => {
     expect(result.current.sessions).toEqual([]);
     expect(result.current.activeSessionId).toBeNull();
     expect(createConversation).not.toHaveBeenCalled();
+  });
+});
+
+describe("useChat 咨询视角（F-18）", () => {
+  it("should default to unspecified and send the chosen role with the chat request", async () => {
+    const c1 = conversation("c1", { title: "交易纠纷" });
+    vi.mocked(listConversations).mockResolvedValue({ items: [c1], total: 1 });
+    vi.mocked(listMessages).mockResolvedValue({ items: [], hasMore: false, nextBefore: null });
+    vi.mocked(streamChat).mockImplementation(async (_token, _body, handlers) => {
+      handlers.onDone?.({
+        message: { ...message("a1", "assistant", "卖家流程"), conversationId: "c1" },
+        conversation: conversation("c1", { viewerRole: "seller" }),
+      });
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+    expect(result.current.viewerRole).toBe("unspecified");
+
+    act(() => {
+      result.current.setViewerRole("seller");
+    });
+    await waitFor(() => {
+      expect(updateConversationViewerRole).toHaveBeenCalledWith(
+        "jwt-token",
+        "c1",
+        "交易纠纷",
+        "seller",
+      );
+    });
+    expect(result.current.viewerRole).toBe("seller");
+
+    await act(async () => {
+      result.current.sendMessage("账号被找回了怎么办");
+    });
+    expect(streamChat).toHaveBeenCalledWith(
+      "jwt-token",
+      { conversationId: "c1", content: "账号被找回了怎么办", viewerRole: "seller" },
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("should carry the draft viewer role into conversation creation and the chat request", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(createConversation).mockResolvedValue(
+      conversation("c-new", { viewerRole: "buyer", messageCount: 0 }),
+    );
+    vi.mocked(streamChat).mockImplementation(async (_token, _body, handlers) => {
+      handlers.onDone?.({
+        message: { ...message("a1", "assistant", "买家流程"), conversationId: "c-new" },
+        conversation: conversation("c-new", { viewerRole: "buyer" }),
+      });
+    });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+    expect(result.current.activeSessionId).toBeNull();
+
+    act(() => {
+      result.current.setViewerRole("buyer");
+    });
+    expect(result.current.viewerRole).toBe("buyer");
+
+    await act(async () => {
+      result.current.sendMessage("怎么申诉");
+    });
+    await waitFor(() => {
+      expect(streamChat).toHaveBeenCalled();
+    });
+    expect(createConversation).toHaveBeenCalledWith("jwt-token", { viewerRole: "buyer" });
+    expect(streamChat).toHaveBeenCalledWith(
+      "jwt-token",
+      { conversationId: "c-new", content: "怎么申诉", viewerRole: "buyer" },
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(result.current.viewerRole).toBe("buyer");
+  });
+
+  it("should revert the role and show an error when the PATCH fails", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [conversation("c1")], total: 1 });
+    vi.mocked(updateConversationViewerRole).mockRejectedValue(new ApiError(500, "服务器开小差了"));
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    act(() => {
+      result.current.setViewerRole("seller");
+    });
+    await waitFor(() => {
+      expect(result.current.error).toBe("服务器开小差了");
+      expect(result.current.viewerRole).toBe("unspecified");
+    });
+  });
+
+  it("should reset the draft role to unspecified when starting a new session", async () => {
+    vi.mocked(listConversations).mockResolvedValue({ items: [], total: 0 });
+
+    const { result } = renderHook(() => useChat(), { wrapper });
+    await waitReady(result);
+
+    act(() => {
+      result.current.setViewerRole("seller");
+    });
+    expect(result.current.viewerRole).toBe("seller");
+
+    act(() => {
+      result.current.startNewSession();
+    });
+    expect(result.current.viewerRole).toBe("unspecified");
   });
 });

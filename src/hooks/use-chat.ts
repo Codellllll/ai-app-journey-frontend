@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { updateConversationViewerRole } from "@/api/chat";
 import { ApiError } from "@/api/http";
 import type { ChatMessage, ChatSession } from "@/api/chat-types";
 import { countTokens } from "@/api/chat-types";
@@ -9,6 +10,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useChatMessages } from "@/hooks/use-chat-messages";
 import { useChatSessions } from "@/hooks/use-chat-sessions";
 import { useChatStream } from "@/hooks/use-chat-stream";
+import { DEFAULT_VIEWER_ROLE, type ViewerRole } from "@/lib/viewer-role";
 
 export { MESSAGE_PAGE_SIZE } from "@/hooks/use-chat-messages";
 export { SESSION_PAGE_SIZE } from "@/hooks/use-chat-sessions";
@@ -23,6 +25,9 @@ export interface UseChatResult {
   readonly activeSession: ChatSession | null;
   /** 消息列表的挂载键：切会话 / 进入草稿时递增，草稿首次发消息落库时不递增（避免流式中途重挂载） */
   readonly viewKey: number;
+  /** 当前会话的咨询视角（F-18）：未指定 / 买家 / 卖家；草稿态取草稿视角 */
+  readonly viewerRole: ViewerRole;
+  readonly setViewerRole: (role: ViewerRole) => void;
   readonly messages: ChatMessage[];
   readonly isLoading: boolean;
   readonly hasOlder: boolean;
@@ -53,6 +58,8 @@ export function useChat(): UseChatResult {
   const token = user?.token ?? "";
   const [error, setError] = useState<string | null>(null);
   const [viewKey, setViewKey] = useState(0);
+  const [viewerRoleOverrides, setViewerRoleOverrides] = useState<Record<string, ViewerRole>>({});
+  const [draftViewerRole, setDraftViewerRole] = useState<ViewerRole>(DEFAULT_VIEWER_ROLE);
 
   const handleFailure = useCallback(
     (caught: unknown, fallback: string): string => {
@@ -89,6 +96,13 @@ export function useChat(): UseChatResult {
     onError: setError,
   });
   const { appendMessage, loadLatest, loadOlder, reset: resetMessages } = history;
+
+  // 当前视角：草稿态用草稿视角；已有会话优先本地覆盖值，其次后端返回的会话级视角
+  const currentViewerRole: ViewerRole = activeSessionId
+    ? (viewerRoleOverrides[activeSessionId] ??
+      sessions.activeSession?.viewerRole ??
+      DEFAULT_VIEWER_ROLE)
+    : draftViewerRole;
 
   const stream = useChatStream(token);
   const { send: sendStream, stop: stopStream, isStreaming, streamingContent } = stream;
@@ -146,6 +160,7 @@ export function useChat(): UseChatResult {
     const alreadyDraft = activeSessionId === null && history.messages.length === 0;
     stopStream();
     setError(null);
+    setDraftViewerRole(DEFAULT_VIEWER_ROLE);
     if (alreadyDraft && !wasBusy) {
       return;
     }
@@ -163,6 +178,42 @@ export function useChat(): UseChatResult {
     stopStream,
     streamingContent,
   ]);
+
+  /** 切换咨询视角（F-18）：本地立即生效，并 PATCH 会话；失败则回滚并提示 */
+  const setViewerRole = useCallback(
+    (role: ViewerRole) => {
+      if (!activeSessionId) {
+        setDraftViewerRole(role);
+        return;
+      }
+      const sessionId = activeSessionId;
+      const active = sessionList.find((item) => item.id === sessionId);
+      const previous = viewerRoleOverrides[sessionId] ?? active?.viewerRole ?? DEFAULT_VIEWER_ROLE;
+      if (previous === role) {
+        return;
+      }
+      setViewerRoleOverrides((prev) => ({ ...prev, [sessionId]: role }));
+      if (!active) {
+        return;
+      }
+      // 老版本后端会忽略 viewerRole，本地覆盖值仍然生效；新后端会持久化到会话
+      void updateConversationViewerRole(token, sessionId, active.title, role)
+        .then((updated) => applyConversation(updated))
+        .catch((caught: unknown) => {
+          setViewerRoleOverrides((prev) => {
+            const next = { ...prev };
+            if (previous === (active.viewerRole ?? DEFAULT_VIEWER_ROLE)) {
+              delete next[sessionId];
+            } else {
+              next[sessionId] = previous;
+            }
+            return next;
+          });
+          setError(handleFailure(caught, "切换视角失败"));
+        });
+    },
+    [activeSessionId, applyConversation, handleFailure, sessionList, token, viewerRoleOverrides],
+  );
 
   const deleteSession = useCallback(
     async (sessionId: string) => {
@@ -202,17 +253,19 @@ export function useChat(): UseChatResult {
       }
       setError(null);
       sendingRef.current = true;
+      const roleForRequest = currentViewerRole;
       try {
         let sessionId = activeSessionId;
         if (!sessionId) {
           // 草稿态：先把会话落库（默认标题「新会话」，后端首条消息会自动改标题），再开流
-          const created = await createSession();
+          const created = await createSession(roleForRequest);
           if (!created) {
             return;
           }
           sessionId = created.id;
+          setViewerRoleOverrides((prev) => ({ ...prev, [created.id]: roleForRequest }));
         }
-        await sendStream(sessionId, content, {
+        await sendStream(sessionId, content, roleForRequest, {
           onUserMessage: appendMessage,
           onAssistantMessage: appendMessage,
           onAbortPartial: appendMessage,
@@ -242,6 +295,7 @@ export function useChat(): UseChatResult {
       applyConversation,
       appendMessage,
       createSession,
+      currentViewerRole,
       handleFailure,
       isStreaming,
       loadLatest,
@@ -258,6 +312,8 @@ export function useChat(): UseChatResult {
     activeSessionId,
     activeSession: sessions.activeSession,
     viewKey,
+    viewerRole: currentViewerRole,
+    setViewerRole,
     messages: history.messages,
     isLoading: history.isLoading,
     hasOlder: history.hasOlder,

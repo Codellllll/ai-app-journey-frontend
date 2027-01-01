@@ -15,6 +15,7 @@ const SESSIONS: ChatSession[] = [
     updatedAt: T,
     messageCount: 2,
     totalTokens: 176,
+    viewerRole: "unspecified",
   },
   {
     id: "c2",
@@ -23,6 +24,7 @@ const SESSIONS: ChatSession[] = [
     updatedAt: T,
     messageCount: 0,
     totalTokens: 0,
+    viewerRole: "unspecified",
   },
 ];
 

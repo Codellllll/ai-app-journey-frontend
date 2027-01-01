@@ -9,6 +9,8 @@ import {
   renameConversation,
   streamChat,
   toChatMessage,
+  toChatSession,
+  updateConversationViewerRole,
   type ApiConversation,
   type ApiMessage,
 } from "./chat";
@@ -94,6 +96,18 @@ describe("conversations api", () => {
     expect(calls[0]?.headers?.Authorization).toBe("Bearer jwt");
   });
 
+  it("should pass viewerRole to POST and PATCH for the consultation view", async () => {
+    const calls = stubFetch(() => jsonResponse(CONVERSATION));
+
+    await createConversation("jwt", { viewerRole: "seller" });
+    await updateConversationViewerRole("jwt", "c-1", "原会话", "buyer");
+
+    expect(calls[0]?.body).toBe(JSON.stringify({ viewerRole: "seller" }));
+    expect(calls[1]?.method).toBe("PATCH");
+    expect(calls[1]?.url).toMatch(/\/api\/v1\/conversations\/c-1$/);
+    expect(calls[1]?.body).toBe(JSON.stringify({ title: "原会话", viewerRole: "buyer" }));
+  });
+
   it("should create with {} when no title and PATCH / DELETE the right ids", async () => {
     const calls = stubFetch((call) => {
       if (call.method === "DELETE") {
@@ -103,7 +117,7 @@ describe("conversations api", () => {
     });
 
     await createConversation("jwt");
-    await createConversation("jwt", "  给标题  ");
+    await createConversation("jwt", { title: "  给标题  " });
     await renameConversation("jwt", "c-1", "新标题");
     await deleteConversation("jwt", "c-1");
 
@@ -166,7 +180,7 @@ describe("streamChat", () => {
 
     await streamChat(
       "jwt",
-      { conversationId: "c-1", content: "你好" },
+      { conversationId: "c-1", content: "你好", viewerRole: "seller" },
       {
         onUserMessage: (message) => seen.push(`user:${message.id}`),
         onDelta: (delta) => seen.push(`delta:${delta}`),
@@ -178,7 +192,9 @@ describe("streamChat", () => {
     expect(seen).toEqual(["user:u-1", "delta:你", "delta:好", "done:m-1"]);
     expect(calls[0]?.url).toMatch(/\/api\/v1\/chat\/stream$/);
     expect(calls[0]?.headers?.Accept).toBe("text/event-stream");
-    expect(calls[0]?.body).toBe(JSON.stringify({ conversationId: "c-1", content: "你好" }));
+    expect(calls[0]?.body).toBe(
+      JSON.stringify({ conversationId: "c-1", content: "你好", viewerRole: "seller" }),
+    );
   });
 
   it("should reject with ApiError when the stream fails before opening", async () => {
@@ -238,5 +254,15 @@ describe("toChatMessage", () => {
     expect(mapped.role).toBe("user");
     expect(mapped.usage?.totalTokens).toBe(7);
     expect(mapped.citations).toHaveLength(1);
+  });
+});
+
+describe("toChatSession", () => {
+  it("should default viewerRole to unspecified when the backend does not return it", () => {
+    expect(toChatSession(CONVERSATION).viewerRole).toBe("unspecified");
+    expect(toChatSession({ ...CONVERSATION, viewerRole: "buyer" }).viewerRole).toBe("buyer");
+    expect(toChatSession({ ...CONVERSATION, viewerRole: "unknown" }).viewerRole).toBe(
+      "unspecified",
+    );
   });
 });

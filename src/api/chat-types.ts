@@ -1,4 +1,5 @@
 import type { ApiCitation } from "./chat";
+import type { ViewerRole } from "@/lib/viewer-role";
 
 export type ChatRole = "user" | "assistant";
 
@@ -26,6 +27,8 @@ export interface ChatSession {
   readonly updatedAt: string;
   readonly messageCount: number;
   readonly totalTokens: number;
+  /** 会话级咨询视角：unspecified / buyer / seller（F-18） */
+  readonly viewerRole: ViewerRole;
 }
 
 /** 后端首条消息自动改标题前，空白会话的默认标题（models/conversation.py 的 NEW_CONVERSATION_TITLE） */
