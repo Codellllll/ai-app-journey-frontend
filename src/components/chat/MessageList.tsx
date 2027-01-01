@@ -68,7 +68,11 @@ export function MessageList({
   return (
     <Conversation className="min-h-0">
       <OwnMessageScrollSync ownMessageId={ownMessageId} />
-      <ConversationContent className="gap-6 px-4 py-4 sm:px-6">
+      {/* scroll-fade-y 是 shadcn 自带工具类：CSS 滚动驱动动画，视口上下还有内容时对应边缘渐隐 */}
+      <ConversationContent
+        className="gap-6 px-4 py-4 sm:px-6"
+        scrollClassName="scroll-fade-y [--scroll-fade-size:2rem]"
+      >
         {isLoading ? (
           <div className="flex flex-col gap-3">
             <Skeleton className="h-14 w-2/3 self-end" />
