@@ -49,6 +49,7 @@ function makeProps(overrides: Partial<Parameters<typeof MessageList>[0]> = {}) {
     isLoading: false,
     canAsk: true,
     onQuickAsk: vi.fn(),
+    isAwaitingReply: false,
     hasOlder: false,
     isLoadingOlder: false,
     onLoadOlder: vi.fn(),
@@ -72,6 +73,12 @@ describe("MessageList（AI Elements 会话）", () => {
     expect(screen.getByText("账号被封怎么申诉？")).toBeInTheDocument();
     expect(screen.getByText(/先确认封禁原因/)).toBeInTheDocument();
     expect(screen.getByText(/输入 8 · 输出 12 · 合计 20 tokens/)).toBeInTheDocument();
+  });
+
+  it("should show a thinking indicator while waiting for the first token", () => {
+    render(<MessageList {...makeProps({ isAwaitingReply: true })} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("正在思考…");
   });
 
   it("should show the streaming answer while it is being generated", () => {

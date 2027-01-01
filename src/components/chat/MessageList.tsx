@@ -126,6 +126,8 @@ interface MessageListProps {
   readonly isLoading: boolean;
   readonly canAsk: boolean;
   readonly onQuickAsk: (prompt: string) => void;
+  /** 已发出提问、但模型还没吐出第一个字（显示加载态） */
+  readonly isAwaitingReply: boolean;
   /** 还有更早的历史消息（后端游标分页 hasMore） */
   readonly hasOlder: boolean;
   readonly isLoadingOlder: boolean;
@@ -138,6 +140,7 @@ export function MessageList({
   isLoading,
   canAsk,
   onQuickAsk,
+  isAwaitingReply,
   hasOlder,
   isLoadingOlder,
   onLoadOlder,
@@ -213,6 +216,20 @@ export function MessageList({
             {messages.map((message) => (
               <MessageItem key={message.id} message={message} />
             ))}
+            {isAwaitingReply ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 text-sm text-muted-foreground"
+              >
+                <span className="flex items-center gap-1" aria-hidden="true">
+                  <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/70 [animation-delay:-0.3s]" />
+                  <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/70 [animation-delay:-0.15s]" />
+                  <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/70" />
+                </span>
+                正在思考…
+              </div>
+            ) : null}
             {streamingContent !== null ? (
               <MessageItem
                 message={{

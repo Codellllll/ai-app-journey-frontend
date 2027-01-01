@@ -96,6 +96,7 @@ export function ChatPanel() {
             isLoading={chat.isLoading}
             canAsk={canAsk}
             onQuickAsk={chat.sendMessage}
+            isAwaitingReply={chat.isStreaming && chat.streamingContent === null}
             hasOlder={chat.hasOlder}
             isLoadingOlder={chat.isLoadingOlder}
             onLoadOlder={chat.loadOlderMessages}
