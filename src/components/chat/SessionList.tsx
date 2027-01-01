@@ -80,45 +80,63 @@ export function SessionList({
         </Button>
       </div>
       <nav aria-label="会话列表" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-        {sessions.map((session) => (
-          <div key={session.id} className="group flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => onSelect(session.id)}
-              aria-current={session.id === activeSessionId ? "true" : undefined}
+        {sessions.map((session) => {
+          const isActive = session.id === activeSessionId;
+          // 空白的新会话（0 条消息）没有可重命名/删除的意义，不显示操作菜单
+          const showMenu = session.messageCount > 0;
+          return (
+            <div
+              key={session.id}
               className={cn(
-                "flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors",
-                session.id === activeSessionId
+                "group relative rounded-lg transition-colors",
+                isActive
                   ? "bg-secondary text-secondary-foreground"
                   : "text-foreground hover:bg-muted",
               )}
             >
-              <span className="truncate text-sm">{session.title}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {session.messageCount} 条消息 · {session.totalTokens} tokens
-              </span>
-            </button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`会话操作：${session.title}`}
-                  className="shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100 data-[state=open]:opacity-100"
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-32">
-                <DropdownMenuItem onSelect={() => onRename?.(session)}>重命名</DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onSelect={() => onDelete?.(session)}>
-                  删除
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ))}
+              <button
+                type="button"
+                onClick={() => onSelect(session.id)}
+                aria-current={isActive ? "true" : undefined}
+                className={cn(
+                  "flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2 text-left",
+                  showMenu && "pr-8",
+                )}
+              >
+                <span className="truncate text-sm">{session.title}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {session.messageCount} 条消息 · {session.totalTokens} tokens
+                </span>
+              </button>
+              {showMenu ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`会话操作：${session.title}`}
+                      className={cn(
+                        "absolute top-1.5 right-1.5 text-muted-foreground transition-opacity",
+                        isActive
+                          ? "opacity-70 hover:opacity-100"
+                          : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
+                      )}
+                    >
+                      <MoreHorizontal aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-32">
+                    <DropdownMenuItem onSelect={() => onRename?.(session)}>重命名</DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onSelect={() => onDelete?.(session)}>
+                      删除
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
+          );
+        })}
         {hasMore && onLoadMore ? (
           <Button
             type="button"
