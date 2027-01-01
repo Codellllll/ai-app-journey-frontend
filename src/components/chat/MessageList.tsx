@@ -36,6 +36,7 @@ export function MessageList({
 }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isStuckRef = useRef(true);
+  const lastSeenOwnMessageIdRef = useRef<string | null>(null);
   const [isStuck, setIsStuck] = useState(true);
 
   const handleScroll = useCallback(() => {
@@ -61,14 +62,16 @@ export function MessageList({
 
   // 只在用户本来就在底部（或自己刚发出一条消息）时跟随新内容滚动；
   // 用户向上滚动后不再抢滚动条，滚回底部再恢复跟随。
+  // 注意：发消息时 messages 与 streamingContent("") 会同一批更新，
+  // 所以用「新的用户消息 id」判断刚发出消息，而不是看 streamingContent 是否为 null。
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) {
       return;
     }
     const lastMessage = messages[messages.length - 1];
-    const isOwnMessage = streamingContent === null && lastMessage?.role === "user";
-    if (isOwnMessage) {
+    if (lastMessage?.role === "user" && lastMessage.id !== lastSeenOwnMessageIdRef.current) {
+      lastSeenOwnMessageIdRef.current = lastMessage.id;
       isStuckRef.current = true;
     }
     if (isStuckRef.current) {

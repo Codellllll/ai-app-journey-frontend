@@ -151,4 +151,30 @@ describe("MessageList 滚动跟随", () => {
 
     expect(scroller.scrollTop).toBe(1800);
   });
+
+  it("should jump to bottom when the send also starts streaming in the same batch", () => {
+    const { rerender } = render(<MessageList {...makeProps(null)} />);
+    const scroller = getScroller();
+    setScrollMetrics(scroller, 1000, 300);
+
+    scroller.scrollTop = 200;
+    fireEvent.scroll(scroller);
+    expect(screen.getByRole("button", { name: "回到底部" })).toBeInTheDocument();
+
+    const nextMessages: ChatMessage[] = [
+      ...HISTORY,
+      {
+        id: "m4",
+        sessionId: "s1",
+        role: "user",
+        content: "申诉驳回后怎么处理？",
+        createdAt: "2026-12-31T00:00:09.000Z",
+      },
+    ];
+    // 真实场景：useChat 里 setMessages 与 setStreamingContent("") 同一批更新
+    setScrollMetrics(scroller, 2000, 300);
+    rerender(<MessageList {...makeProps("", nextMessages)} />);
+
+    expect(scroller.scrollTop).toBe(2000);
+  });
 });
