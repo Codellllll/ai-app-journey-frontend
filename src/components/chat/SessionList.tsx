@@ -88,21 +88,25 @@ export function SessionList({
           // 空白的新会话（0 条消息）没有可重命名/删除的意义，不显示操作菜单
           const showMenu = session.messageCount > 0;
           return (
-            <div
-              key={session.id}
-              className={cn(
-                "group relative rounded-lg transition-colors",
-                isActive
-                  ? "bg-secondary text-secondary-foreground"
-                  : "text-foreground hover:bg-muted",
-              )}
-            >
+            <div key={session.id} className="group relative rounded-lg text-foreground">
+              {/* 背景显隐都用 opacity 过渡：选中常亮、悬停/聚焦/按下淡入，比直接切 background-color 更顺滑 */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-0 rounded-lg bg-foreground/[0.08] transition-opacity duration-150 ease-standard",
+                  isActive ? "opacity-100" : "opacity-0",
+                )}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-lg bg-foreground/[0.06] opacity-0 transition-opacity duration-150 ease-standard group-focus-within:opacity-100 group-hover:opacity-100 group-active:opacity-100"
+              />
               <button
                 type="button"
                 onClick={() => onSelect(session.id)}
                 aria-current={isActive ? "true" : undefined}
                 className={cn(
-                  "flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2 text-left",
+                  "relative flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2 text-left",
                   showMenu && "pr-8",
                 )}
               >
@@ -120,13 +124,18 @@ export function SessionList({
                       size="icon-xs"
                       aria-label={`会话操作：${session.title}`}
                       className={cn(
-                        "absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground transition-opacity",
+                        "group/trigger absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground transition-opacity hover:bg-transparent hover:text-foreground dark:hover:bg-transparent",
                         isActive
-                          ? "opacity-70 hover:opacity-100"
+                          ? "opacity-80 hover:opacity-100"
                           : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
                       )}
                     >
-                      <MoreHorizontal aria-hidden="true" />
+                      {/* 「…」自己的背景显隐：悬停 / 键盘聚焦 / 菜单打开时淡入 */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-md bg-foreground/10 opacity-0 transition-opacity duration-150 ease-standard group-hover/trigger:opacity-100 group-focus-visible/trigger:opacity-100 group-data-[state=open]/trigger:opacity-100"
+                      />
+                      <MoreHorizontal aria-hidden="true" className="relative" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-32">
