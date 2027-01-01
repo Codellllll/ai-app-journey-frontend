@@ -1,6 +1,5 @@
-import { cn } from "cn";
-
 import type { ChatMessage } from "@/api/chat-types";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 
 interface MessageItemProps {
   readonly message: ChatMessage;
@@ -10,28 +9,22 @@ interface MessageItemProps {
 export function MessageItem({ message, isStreaming = false }: MessageItemProps) {
   const isUser = message.role === "user";
   return (
-    <li className={cn("flex", isUser ? "justify-end" : "justify-start")}>
-      <div
-        className={cn(
-          "max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-6 whitespace-pre-wrap sm:max-w-[75%]",
-          isUser
-            ? "bg-primary text-primary-foreground"
-            : "border border-border bg-background text-foreground",
+    <Message from={message.role} className="gap-1.5">
+      <MessageContent>
+        {isUser ? (
+          <p className="whitespace-pre-wrap">{message.content}</p>
+        ) : (
+          <MessageResponse isAnimating={isStreaming} mode={isStreaming ? "streaming" : "static"}>
+            {message.content}
+          </MessageResponse>
         )}
-      >
-        <span>{message.content}</span>
-        {isStreaming ? (
-          <span aria-hidden="true" className="ml-0.5 inline-block animate-pulse">
-            ▍
-          </span>
-        ) : null}
         {message.usage ? (
-          <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+          <p className="text-xs text-muted-foreground tabular-nums">
             输入 {message.usage.promptTokens} · 输出 {message.usage.completionTokens} · 合计{" "}
             {message.usage.totalTokens} tokens
           </p>
         ) : null}
-      </div>
-    </li>
+      </MessageContent>
+    </Message>
   );
 }

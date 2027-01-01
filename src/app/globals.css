@@ -4,6 +4,9 @@
 
 @plugin "@tailwindcss/typography";
 
+/* Streamdown 在运行时输出 Tailwind 类名（list-decimal / space-y-4 等），需显式让 Tailwind 扫描它 */
+@source "../../node_modules/streamdown/dist";
+
 @custom-variant dark (&:is(.dark *));
 
 /* ═══ 设计 token：纸墨青 ═══

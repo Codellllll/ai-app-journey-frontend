@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { themeInitScript } from "@/lib/theme";
 
+import "streamdown/styles.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
